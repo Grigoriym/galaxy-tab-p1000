@@ -1,0 +1,14 @@
+diff --git a/heimdall/source/BridgeManager.cpp b/heimdall/source/BridgeManager.cpp
+index bf4f078..2f94186 100644
+--- a/heimdall/source/BridgeManager.cpp
++++ b/heimdall/source/BridgeManager.cpp
+@@ -677,6 +677,9 @@ int BridgeManager::ReceiveBulkTransfer(unsigned char *data, int length, int time
+ 
+ bool BridgeManager::SendPacket(OutboundPacket *packet, int timeout, int emptyTransferFlags) const
+ {
++	// Local patch: the GT-P1000 bootloader never sees zero-length OUT transfers.
++	emptyTransferFlags = kEmptyTransferNone;
++
+ 	packet->Pack();
+ 
+ 	if (emptyTransferFlags & kEmptyTransferBefore)

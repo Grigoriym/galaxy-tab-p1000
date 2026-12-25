@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galaxy Tab Caliper Guide</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0}
+/* Same look as the piano and flip clock caliper guides. */
+:root{
+  --bg:#EEF2F0; --card:#FFFFFF; --ink:#1B2422; --muted:#5B6964; --line:#D3DCD8;
+  --pcb:#2F5FA8; --brd:#9A5A2C; --shell:#DCD8CC; --metal:#B9C0C4; --metal-d:#8A949A;
+  --steel:#C9D0D3; --dim:#D0431B; --now:#D0431B; --done:#2E7D55; --skip:#8A6D1F;
+  --hole:#EEF2F0; --plas:#2A2A2A; --cap:#2F6FB8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#121716; --card:#1B2220; --ink:#E4EBE8; --muted:#95A39E; --line:#2E3936;
+    --pcb:#3A6CB8; --brd:#8A5530; --shell:#4A4740; --metal:#8E989D; --metal-d:#6C767B;
+    --steel:#6E787C; --dim:#FF7A52; --now:#FF7A52; --done:#5CC08C; --skip:#D9B04C;
+    --hole:#121716; --plas:#2A2A2A; --cap:#4A86CC;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#121716; --card:#1B2220; --ink:#E4EBE8; --muted:#95A39E; --line:#2E3936;
+  --pcb:#3A6CB8; --brd:#8A5530; --shell:#4A4740; --metal:#8E989D; --metal-d:#6C767B;
+  --steel:#6E787C; --dim:#FF7A52; --now:#FF7A52; --done:#5CC08C; --skip:#D9B04C;
+  --hole:#121716; --plas:#2A2A2A; --cap:#4A86CC;
+}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.5 "Barlow",system-ui,sans-serif;padding:0 16px;padding-block:28px 48px}
+.wrap{max-width:1040px;margin:0 auto;display:grid;gap:28px}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;text-wrap:balance;margin:0;line-height:1.1}
+h1{font-size:2.4rem;letter-spacing:.01em}
+h2{font-size:1.5rem;margin-bottom:12px}
+.lede{color:var(--muted);max-width:62ch;margin:6px 0 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel p{margin:0;max-width:70ch}
+.panel p+p{margin-top:10px}
+.panel ul{margin:8px 0 0;padding-left:1.2em;display:grid;gap:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:10px;align-content:start;min-width:0}
+.step.now{border:2px solid var(--now)}
+.head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.num{font:500 .85rem "JetBrains Mono",ui-monospace,monospace;color:var(--muted)}
+.part{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+h3{font-size:1.25rem;width:100%}
+.chip{margin-left:auto;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.07em;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
+.chip.done{color:var(--done)} .chip.now{color:var(--now)} .chip.skip{color:var(--skip)} .chip.todo{color:var(--muted)}
+ol.how{margin:0;padding-left:1.2em;display:grid;gap:4px}
+.val{font:500 .95rem "JetBrains Mono",ui-monospace,monospace;color:var(--done)}
+.note{font-size:.9rem;color:var(--muted);margin:0}
+.send{font-size:.9rem;margin:0}
+.send b{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:500}
+svg.fig{width:100%;height:auto;display:block;background:var(--bg);border-radius:8px}
+/* svg paint */
+.pcb{fill:var(--pcb)} .brd{fill:var(--brd)} .shell{fill:var(--shell)} .capc{fill:var(--cap)}
+.metal{fill:var(--metal)} .metald{fill:var(--metal-d)} .steel{fill:var(--steel);stroke:var(--ink);stroke-width:1}
+.hole{fill:var(--hole)} .plas{fill:var(--plas)}
+.free{fill:none;stroke:var(--done);stroke-width:2;stroke-dasharray:5 4}
+.d{stroke:var(--dim);stroke-width:2;fill:none}
+.ext{stroke:var(--dim);stroke-width:1;stroke-dasharray:3 3;fill:none}
+.t{fill:var(--dim);font:600 13px "Barlow",sans-serif}
+.lab{fill:var(--ink);font:500 13px "Barlow",sans-serif}
+.cap{fill:var(--muted);font:500 12px "Barlow",sans-serif}
+.arr{fill:var(--dim)}
+</style>
+<style>.ph .d{stroke:#FFEB3B;stroke-width:7}.ph .t{fill:#FFEB3B;font-size:42px;paint-order:stroke;stroke:#000;stroke-width:8px}.ph .arr{fill:#FFEB3B}.ph circle.d{stroke-width:6}.p3 .d{stroke-width:5}.p3 .t{font-size:30px;stroke-width:6px}.p2 .d{stroke-width:13}.p2 .t{font-size:80px;stroke-width:14px}</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arr" d="M0 0L10 5L0 10z"/></marker>
+<marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path style="fill:#FFEB3B" d="M0 0L10 5L0 10z"/></marker>
+</defs></svg>
+<div class="wrap">
+<header><h1>Galaxy Tab caliper guide</h1>
+<p class="lede">Sizes for a printed plug for the battery socket, to run the tablet from a power supply. Started 2026-12-23. All values in millimetres.</p></header>
+<section class="panel"><h2>How to measure</h2><ul>
+<li>Always edge to edge. Nothing is measured from the centre of a hole.</li>
+<li>Nothing powered, USB unplugged.</li>
+<li>Empty-socket photos are taken from the battery side, so they are turned round: <b>+ is on the left</b> there, on the right in the photos with wires.</li>
+<li>One card at a time, the outlined one is next.</li></ul></section>
+<section><h2>Plug</h2><div class="grid" id="plug"></div></section>
+<section><h2>Bar that holds the plug down</h2><div class="grid" id="arm"></div></section>
+</div>
+<script>
+// status: done | todo ; the first "todo" becomes "next". Put the reading in val.
+const photo=(inner,label)=>`<svg class="fig ph" viewBox="0 0 900 1110" role="img" aria-label="${label}"><image href="socket.jpg" width="900" height="1110"/>${inner}</svg>`;
+const photo2=(inner,label)=>`<svg class="fig ph p2" viewBox="100 200 1750 1100" role="img" aria-label="${label}"><image href="socket-empty.jpg" x="100" y="200" width="1750" height="1100"/>${inner}</svg>`;
+const draw=(inner,label)=>`<svg class="fig" viewBox="0 0 300 190" role="img" aria-label="${label}">${inner}</svg>`;
+const ar=(x1,y1,x2,y2,m="y")=>`<line class="d" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-start="url(#${m})" marker-end="url(#${m})"/>`;
+const tx=(x,y,t,c="t",a="middle")=>`<text class="${c}" x="${x}" y="${y}" text-anchor="${a}">${t}</text>`;
+const steps=[
+ {part:"Photo",title:"The screw hole as it is now",status:"done",val:"Hole is there, screw kept (user, 2026-12-24)",
+  how:["The battery's black tab was screwed down here. Is there a free threaded hole now, and do you still have the screw?","Sharp photo from straight above: the hole and the socket in one frame."],
+  send:"photo, screw yes/no",
+  fig:photo(`<circle class="d" cx="600" cy="180" r="95"/>`+tx(600,335,"this hole"),"Where the screw hole is")},
+ {part:"Socket",title:"Socket width",status:"done",val:"11.41 (2026-12-24)",
+  how:["Outside jaws over the black plastic, left edge to right edge."],send:"one number",
+  fig:photo(ar(62,1040,538,1040)+tx(300,1095,"width"),"Socket width")},
+ {part:"Hole",title:"Socket's right corner to the hole",status:"todo",
+  how:["From the socket's top right corner to the nearest edge of the hole, straight line."],send:"one number",
+  fig:photo(ar(534,652,592,212)+tx(585,450,"A","t","start"),"Right corner to hole")},
+ {part:"Hole",title:"Socket's left corner to the hole",status:"todo",
+  how:["From the socket's top left corner to the nearest edge of the hole, straight line.","With the width, the two lines give me the hole's place."],send:"one number",
+  fig:photo(ar(66,652,579,201)+tx(270,410,"B"),"Left corner to hole")},
+ {part:"Hole",title:"Hole width",status:"todo",
+  how:["Inside jaws in the hole, edge to edge."],send:"one number",
+  fig:draw(`<rect class="pcb" x="30" y="70" width="240" height="60"/><circle class="hole" cx="150" cy="100" r="22"/>`+ar(128,100,172,100,"a")+tx(150,60,"width")+tx(150,165,"from above","cap"),"Hole width")},
+ {part:"Screw",title:"Screw thickness and length",status:"todo",
+  how:["A: across the thread, outside jaws.","B: from under the head to the tip."],send:"A, B",
+  fig:draw(`<rect class="metald" x="70" y="60" width="20" height="70"/><rect class="metal" x="90" y="82" width="130" height="26"/>`+ar(235,82,235,108,"a")+tx(244,100,"A","t","start")+ar(90,145,220,145,"a")+tx(155,165,"B"),"Screw sizes")},
+ {part:"Socket",title:"Socket height above the board",status:"todo",
+  how:["Depth rod from the top of the socket down to the bare board beside it."],send:"one number",
+  fig:draw(`<rect class="pcb" x="30" y="130" width="240" height="10"/><rect class="plas" x="80" y="90" width="110" height="40"/>`+ar(215,90,215,130,"a")+tx(224,114,"height","t","start")+tx(150,170,"side view","cap"),"Socket height")},
+ {part:"Wire",title:"Thickness of the wires you'll use",status:"todo",
+  how:["Over the insulation, close the jaws without squeezing. If + / − and the resistor wire differ, send both."],send:"one number (or two)",
+  fig:draw(`<rect x="40" y="82" width="220" height="26" rx="6" class="metal"/>`+ar(150,82,150,108,"a")+tx(160,74,"thickness","t","start"),"Wire thickness")},
+];
+const plug=[
+ steps[0],steps[1],
+ {part:"Socket",title:"Inside width",status:"done",val:"8.25 between the tips of the protruding ribs; 9.76 measured first, taken as wall to wall (2026-12-24)",how:["Inside jaws between the tips of the two protruding ribs, level with the blades."],send:"one number",
+  fig:photo2(ar(415,810,1540,810)+tx(975,940,"width"),"Inside width")},
+ {part:"Blades",title:"First blade to last blade",status:"done",val:"6.25 outside to outside, a blade ~0.30 thick (2026-12-24). Spacing (6.25 − 0.30) / 4 = 1.49",how:["Outside jaws around all five blades: left edge of the first to the right edge of the last."],send:"one number",
+  fig:photo2(ar(546,570,1408,570)+tx(975,540,"outside → outside"),"First to last blade")},
+ {part:"Blades",title:"How deep the blades sit",status:"done",val:"0.6 (2026-12-24)",how:["Depth rod from the top of the back wall (the one marked KAE6) down to the top edge of a blade."],send:"one number",
+  fig:draw(`<rect class="pcb" x="30" y="140" width="240" height="10"/><rect class="plas" x="60" y="50" width="30" height="90"/><rect class="plas" x="90" y="128" width="150" height="12"/><rect x="92" y="92" width="50" height="36" fill="#C9A227"/>`+`<line class="ext" x1="90" y1="50" x2="200" y2="50"/><line class="ext" x1="142" y1="92" x2="200" y2="92"/>`+ar(185,50,185,92,"a")+tx(194,76,"depth","t","start")+tx(117,114,"blade","lab")+tx(75,42,"back wall","lab")+tx(150,175,"side view","cap"),"Blade depth")},
+ {part:"Socket",title:"How deep the floor is",status:"done",val:"1.56 (2026-12-24). So the blades stand 1.56 − 0.6 = 0.96 above the floor",how:["Same place, but down to the plastic floor with the two circles."],send:"one number",
+  fig:draw(`<rect class="pcb" x="30" y="140" width="240" height="10"/><rect class="plas" x="60" y="50" width="30" height="90"/><rect class="plas" x="90" y="128" width="150" height="12"/><rect x="92" y="92" width="50" height="36" fill="#C9A227"/><line class="ext" x1="90" y1="50" x2="200" y2="50"/>`+ar(185,50,185,128,"a")+tx(194,92,"depth","t","start")+tx(75,42,"back wall","lab")+tx(150,175,"side view","cap"),"Floor depth")},
+ {part:"Socket",title:"Back wall to front edge",status:"done",val:"3.85 (2026-12-24)",how:["From the inner face of the back wall to the front edge of the floor."],send:"one number",
+  fig:photo2(ar(870,535,870,1112)+tx(900,1010,"length","t","start"),"Tray length")},
+];
+const photo3=(inner,label)=>`<svg class="fig ph p3" viewBox="560 640 600 680" role="img" aria-label="${label}"><image href="post.jpg" x="560" y="640" width="600" height="680"/>${inner}</svg>`;
+const arm=[
+ {part:"Post",title:"Socket corner to the screw hole",status:"done",val:"10.52 (2026-12-25)",how:["From the socket's corner nearest the metal post to the nearest edge of the hole, straight line.","About a millimetre off is fine: the bar gets a long hole."],send:"one number",
+  fig:photo3(ar(936,1042,982,744)+tx(975,920,"distance","t","start"),"Corner to hole")},
+ {part:"Post",title:"Post height above the board",status:"done",val:"0: level with the board (2026-12-25)",how:["Depth rod from the top of the metal post down to the bare board beside it."],send:"one number",
+  fig:draw(`<rect class="pcb" x="30" y="130" width="240" height="10"/><rect class="metal" x="90" y="85" width="70" height="45"/>`+ar(185,85,185,130,"a")+tx(194,112,"height","t","start")+tx(125,76,"metal post","lab")+tx(150,170,"side view","cap"),"Post height")},
+ {part:"Socket",title:"Socket height above the board",status:"done",val:"1.86 (2026-12-25)",how:["Plug out. Depth rod from the top of the back wall (KAE6) down to the bare board behind it."],send:"one number",
+  fig:draw(`<rect class="pcb" x="30" y="130" width="240" height="10"/><rect class="plas" x="80" y="90" width="110" height="40"/>`+ar(215,90,215,130,"a")+tx(224,114,"height","t","start")+tx(150,170,"side view","cap"),"Socket height")},
+ {part:"Screw",title:"Screw sizes",status:"done",val:"A 1.30, B 2.61, C 2.31 (2026-12-25)",how:["A: across the thread.","B: from under the head to the tip.","C: across the head."],send:"A, B, C",
+  fig:draw(`<rect class="metald" x="70" y="60" width="20" height="70"/><rect class="metal" x="90" y="82" width="130" height="26"/>`+ar(235,82,235,108,"a")+tx(244,100,"A","t","start")+ar(90,145,220,145,"a")+tx(155,165,"B")+ar(55,60,55,130,"a")+tx(46,100,"C","t","end"),"Screw sizes")},
+];
+let now=false;
+const render=(id,list,start)=>{document.getElementById(id).innerHTML=list.map((s,i)=>{
+ let st=s.status; if(st==="todo"&&!now){st="now";now=true;}
+ return `<article class="step ${st}"><div class="head"><span class="num">${String(start+i).padStart(2,"0")}</span><span class="part">${s.part}</span><span class="chip ${st}">${{done:"done",now:"next",todo:"to do"}[st]}</span><h3>${s.title}</h3></div>${s.fig}<ol class="how">${s.how.map(h=>`<li>${h}</li>`).join("")}</ol>${s.val?`<p class="val">${s.val}</p>`:""}${st!=="done"?`<p class="send">Send: <b>${s.send}</b></p>`:""}</article>`;
+}).join("");};
+render("plug",plug,1);render("arm",arm,plug.length+1);
+</script>
