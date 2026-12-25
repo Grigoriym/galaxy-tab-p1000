@@ -1,0 +1,197 @@
+--- a/arch/arm/kernel/head.S
++++ b/arch/arm/kernel/head.S
+@@ -87,6 +87,17 @@
+  * crap here - that's what the boot loader (or in extreme, well justified
+  * circumstances, zImage) is for.
+  */
++	/* P1 bring-up: 20 pixel rows of \colour, MMU off. Clobbers r3, r5, r6 */
++	.macro	p1mark, slot, colour
++	ldr	r3, =(0x5f000000 + (455 + 28 * \slot) * 4096)
++	ldr	r5, =\colour
++	ldr	r6, =(1024 * 20)
++9001:	str	r5, [r3], #4
++	subs	r6, r6, #1
++	bne	9001b
++	dsb
++	.endm
++
+ 	.arm
+ 
+ 	__HEAD
+@@ -103,6 +114,7 @@
+ #endif
+ 	@ ensure svc mode and all interrupts masked
+ 	safe_svcmode_maskall r9
++	p1mark	3, 0x00ff00ff
+ 
+ 	mrc	p15, 0, r9, c0, c0		@ get processor id
+ 	bl	__lookup_processor_type		@ r5=procinfo r9=cpuid
+@@ -137,6 +149,7 @@
+ 	bl	__fixup_pv_table
+ #endif
+ 	bl	__create_page_tables
++	p1mark	4, 0x0000ffff
+ 
+ 	/*
+ 	 * The following calls CPU specific code in a position independent
+--- a/arch/arm/boot/compressed/misc.c
++++ b/arch/arm/boot/compressed/misc.c
+@@ -128,6 +128,16 @@
+ 	error("Attempting division by 0!");
+ }
+ 
++/* P1 bring-up: 20 pixel rows of colour on the framebuffer from shim.S */
++static void p1mark(int slot, unsigned int colour)
++{
++	volatile unsigned int *p = (void *)(0x5f000000 + (455 + 28 * slot) * 4096);
++	int i;
++
++	for (i = 0; i < 1024 * 20; i++)
++		p[i] = colour;
++}
++
+ void
+ decompress_kernel(unsigned long output_start, unsigned long free_mem_ptr_p,
+ 		unsigned long free_mem_ptr_end_p,
+@@ -144,6 +154,7 @@
+ 	ep93xx_decomp_setup();
+ #endif
+ 	arch_decomp_setup();
++	p1mark(1, 0x00ffffff);
+ 
+ 	putstr("Uncompressing Linux...");
+ 	ret = do_decompress(input_data, input_data_end - input_data,
+@@ -152,6 +163,7 @@
+ 		error("decompressor returned an error");
+ 	else
+ 		putstr(" done, booting the kernel.\n");
++	p1mark(2, 0x00ffff00);
+ }
+ 
+ void __fortify_panic(const u8 reason, size_t avail, size_t size)
+--- a/drivers/tty/serial/Makefile
++++ b/drivers/tty/serial/Makefile
+@@ -6,7 +6,7 @@
+ obj-$(CONFIG_SERIAL_CORE) += serial_base.o
+ serial_base-y := serial_core.o serial_base_bus.o serial_ctrl.o serial_port.o
+ 
+-obj-$(CONFIG_SERIAL_EARLYCON) += earlycon.o
++obj-$(CONFIG_SERIAL_EARLYCON) += earlycon.o earlycon-p1fb.o
+ obj-$(CONFIG_SERIAL_EARLYCON_SEMIHOST) += earlycon-semihost.o
+ obj-$(CONFIG_SERIAL_EARLYCON_RISCV_SBI) += earlycon-riscv-sbi.o
+ 
+--- /dev/null
++++ b/drivers/tty/serial/earlycon-p1fb.c
+@@ -0,0 +1,112 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Bring-up aid for the Galaxy Tab GT-P1000: early console on the framebuffer
++ * that port/shim.S set up. "earlycon=p1fb,0x5f000000"
++ * 128x37 characters. Wraps to the top instead of scrolling; the line after
++ * the cursor is kept blank, so the newest text is just above the gap.
++ */
++#include <linux/console.h>
++#include <linux/font.h>
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/serial_core.h>
++#include <asm/early_ioremap.h>
++
++#define FB_PHYS	0x5f000000
++#define FB_W	1024
++#define STRIDE	(FB_W * 4)
++#define CW	8
++#define CH	16
++#define COLS	(FB_W / CW)
++#define ROWS	37
++
++static const struct font_desc *font;
++static unsigned int cx, cy;
++static void __iomem *whole;
++
++static int __init p1fb_remap(void)
++{
++	if (font)
++		whole = ioremap_wc(FB_PHYS, STRIDE * 600);
++	return 0;
++}
++early_initcall(p1fb_remap);
++
++static __ref u32 __iomem *row_map(unsigned int row)
++{
++	unsigned long off = row * CH * STRIDE;
++
++	if (whole)
++		return whole + off;
++	return early_ioremap(FB_PHYS + off, CH * STRIDE);
++}
++
++static __ref void row_unmap(u32 __iomem *p)
++{
++	if (!whole)
++		early_iounmap(p, CH * STRIDE);
++}
++
++static void row_clear(unsigned int row)
++{
++	u32 __iomem *p = row_map(row);
++	unsigned int i;
++
++	if (!p)
++		return;
++	for (i = 0; i < CH * FB_W; i++)
++		__raw_writel(0, p + i);
++	row_unmap(p);
++}
++
++static void newline(void)
++{
++	cx = 0;
++	cy = (cy + 1) % ROWS;
++	row_clear(cy);
++	row_clear((cy + 1) % ROWS);
++}
++
++static void p1fb_write(struct console *con, const char *s, unsigned int n)
++{
++	while (n) {
++		u32 __iomem *p;
++
++		if (*s == '\n') {
++			newline();
++			s++;
++			n--;
++			continue;
++		}
++		if (cx >= COLS)
++			newline();
++		p = row_map(cy);
++		if (!p)
++			return;
++		while (n && *s != '\n' && cx < COLS) {
++			const u8 *g = (const u8 *)font->data + (u8)*s * CH;
++			unsigned int x, y;
++
++			for (y = 0; y < CH; y++)
++				for (x = 0; x < CW; x++)
++					__raw_writel(g[y] & (0x80 >> x) ? 0xffffff : 0,
++						     p + y * FB_W + cx * CW + x);
++			cx++;
++			s++;
++			n--;
++		}
++		row_unmap(p);
++	}
++}
++
++static int __init p1fb_setup(struct earlycon_device *device, const char *opt)
++{
++	font = find_font("VGA8x16");
++	if (!font)
++		return -ENODEV;
++	row_clear(0);
++	row_clear(1);
++	device->con->write = p1fb_write;
++	return 0;
++}
++EARLYCON_DECLARE(p1fb, p1fb_setup);

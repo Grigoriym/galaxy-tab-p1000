@@ -1,0 +1,15 @@
+#!/bin/busybox sh
+/bin/busybox mkdir -p /proc /sys /dev /tmp
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+exec >/dev/tty0 2>&1 </dev/tty0
+echo; echo "=================================================="
+echo "  MAINLINE LINUX ON THE GALAXY TAB"
+echo "  $(uname -r)  $(cat /sys/firmware/devicetree/base/model)"
+grep -E 'model name|Hardware' /proc/cpuinfo
+grep MemTotal /proc/meminfo
+echo "=================================================="
+while :; do printf '\rup %s s   ' "$(cut -d. -f1 /proc/uptime)"; sleep 1; done

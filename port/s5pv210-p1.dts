@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-2.0
+/* Samsung Galaxy Tab GT-P1000: first bring-up. RAM, UART2, inherited screen. */
+/dts-v1/;
+#include "s5pv210.dtsi"
+
+/ {
+	model = "Samsung Galaxy Tab (GT-P1000)";
+	compatible = "samsung,p1", "samsung,s5pv210";
+	chassis-type = "tablet";
+
+	aliases {
+		serial2 = &uart2;
+	};
+
+	chosen {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+		stdout-path = &uart2;
+		bootargs = "earlycon=p1fb,0x5f000000 console=ttySAC2,115200n8 console=tty0 ignore_loglevel clk_ignore_unused pd_ignore_unused consoleblank=0 rdinit=/init";
+
+		/* Set up by shim.S on top of the bootloader's display init */
+		framebuffer@5f000000 {
+			compatible = "simple-framebuffer";
+			reg = <0x5f000000 0x258000>;
+			width = <1024>;
+			height = <600>;
+			stride = <4096>;
+			format = "x8r8g8b8";
+		};
+	};
+
+	/* From the stock kernel's boot log: 80MB 256MB 256MB */
+	memory@30000000 {
+		device_type = "memory";
+		reg = <0x30000000 0x05000000>,
+		      <0x40000000 0x10000000>,
+		      <0x50000000 0x10000000>;
+	};
+
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		framebuffer@5f000000 {
+			reg = <0x5f000000 0x400000>;
+			no-map;
+		};
+	};
+};
+
+&xusbxti {
+	clock-frequency = <24000000>;
+};
+
+&uart2 {
+	status = "okay";
+};
