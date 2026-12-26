@@ -43,5 +43,6 @@ USB charger (5 V) -> USB-C breakout (owned, has the 5.1k resistors) -> converter
   Not bought. 5 V in and not 12 V: the owned breakouts give 5 V, and a broken converter would put less on the battery wires.
 - Set it to 4.10 V without load: it may read up to 3 % high at light load, and 4.2 V is the limit. No protection against swapped + and -.
 - Cold start with the lab supply limited to 1.2 A: works (user, 2026-12-26). So 1.5 A is enough, with ~0.4 A to spare.
-- Open: does it start by itself when power comes back, or must someone hold Power?
+- It does not start by itself when power comes back (supply off 10 s, on again; user, 2026-12-26). To solve. First idea: does it
+  start when 5 V arrives at the dock connector (USB cable plugged in, tablet off)? Then the charger could feed that too.
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; a cold start works.
