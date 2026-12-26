@@ -1,24 +1,17 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 11 / 15 · **Current step:** 12
+**Progress:** 12 / 15 · **Current step:** 13
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
 
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
-| 12 | Touchscreen and buttons | - | touch it |
 | 13 | Wi-Fi | - | - |
 | 14 | Backlight and display | - | look at it |
 | 15 | ⛔ What it is for, and sending the port upstream | 13 | decision |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
-
-## 12. Touchscreen and buttons
-
-Atmel mXT224 (`atmel_mxt_ts`), I2C 0x4a on `i2c2`; volume, power and the four touch keys. Pins depend on
-the board revision (18): interrupt and enable have several candidates in `gpio-p1.h`.
-Verify: `evtest` shows sane coordinates in all four corners and every button.
 
 ## 13. Wi-Fi
 

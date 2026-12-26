@@ -87,6 +87,15 @@ PMIC: `p1regs i2c 3 66 0 2f`, fuel gauge: `p1regs i2c 5 36 0 30 w`. Supplies: `/
 `port/0002-*.patch` fixes a mainline bug: after a visit to 100 MHz the memory (DMC0) was refreshed 4 times too
 often, and 4 times more with each kexec. Check: `p1regs mem f0000030 1` is about 0x500 above 100 MHz.
 
+**Interrupts after a kexec**: the old kernel leaves its GPIO interrupts on. A level one fires before its driver is there,
+and Linux then switches off the line that all banks except gph share (`irq 46: nobody cared`): the device probes fine
+but never reports. So `shim.S` masks them all. A device that works after a cold boot but is dead after a kexec:
+look for that line in `dmesg` first.
+
+**Screen**: the user holds the tablet turned by 180°, so the console is too (`fbcon=rotate:2`). Only the console:
+`/dev/fb0` and touch coordinates stay the panel's, and they match each other. A program that draws has to turn both.
+To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 180°).
+
 `build.sh` prints `NOT SET` for any wanted config option that didn't survive.
 
 ## Hardware: what is known
@@ -110,6 +119,11 @@ often, and 4 times more with each kexec. Check: `p1regs mem f0000030 1` is about
 - Restart: watchdog. SWRESET switches the tablet off. `poweroff -f` works (0 A).
 - Reboot into download mode: the stock kernel writes REBOOT_MODE into the param partition in OneNAND
   (`drivers/misc/param/param.c`). Means writing that flash, so not without the user's OK.
+- Touch: mXT224, I2C 0x4a on `i2c2`, interrupt gpj0-5 (level low), power gph2-1 (`GPIO_TOUCH_EN_REV06`; gpj1-3 has the same
+  name for older boards). It has Samsung's settings in its own memory (1024x600, key row Menu, Home, Back, Search): the driver
+  only reads them, so "maxtouch.cfg failed" in `dmesg` is normal. No reset pin.
+- Buttons, active low: power gph2-6, volume up gph3-0, down gph3-1 (aries has up on gph3-2).
+  Light behind the touch keys: gpd0-0 (`KEYLED_EN`), not described yet.
 - Storage controllers: `sdhci0` eMMC (`mmcblk0`), `sdhci2` SD slot (`mmcblk2`, tested), `sdhci3` Wi-Fi.
 - eMMC power: `GPIO_MASSMEMORY_EN` gpj1-1, on from the bootloader. EN2 (gpj4-1) is not needed for reading. Its
   voltage is unknown, so it isn't `vmmc-supply`: without a voltage the kernel logs "could not set regulator OCR"

@@ -77,3 +77,13 @@ Verified on the flashed #20: `reboot` is back in Alpine with SSH after 18 s; `ap
 an SSH tunnel; with the card taken out, the RAM shell comes up with SSH and serial.
 Note: the first start took longer to answer on SSH, dropbear was making its other host keys. The 32 GB card isn't here
 yet: moving to it is a new run of `make-alpine.sh`. Next: step 12.
+
+## 12. ✅ Touchscreen and buttons (2026-12-26)
+Touch, the four touch keys, volume and power, in `port/s5pv210-p1.dts`; the drivers were already in the config.
+Verified on build #23, started by kexec (copy: `~/firmware/p1-linux/out/p1-build23-step12.img`): taps on five drawn crosses
+(four corners and one off-centre) landed within 9 px, one 21 px off; all seven buttons give their own key.
+Note: read from `/dev/input/event*` and decoded on the PC instead of with `evtest`: the SD card was out, so the tablet
+was in the RAM shell. The first corner test, without crosses, could not tell a right picture from one turned by 90°.
+Touch was dead after the second kexec: the old kernel's touch interrupt was still on and flooded the new one. `shim.S`
+now masks the GPIO interrupts; two kexecs in a row were fine. The console is turned by 180° (user's wish).
+Nothing was flashed (#20 is still there, without touch), so not tried: a cold boot of this kernel. Next: step 13.

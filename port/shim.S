@@ -1,6 +1,6 @@
 /*
  * Runs before zImage. The bootloader checks for a zImage header, so this has
- * one. It keeps the power on, stops the watchdog, points the display
+ * one. It keeps the power on, stops the watchdog, masks GPIO interrupts, points the display
  * controller (already running, showing the logo) at FB_BASE, paints it, and
  * jumps to the real zImage placed right after it.
  * The bootloader (Sbl.bin) jumps here, to 0x32000000, with its MMU and D-cache
@@ -13,6 +13,7 @@
 	.equ FIMD,      0xf8000000
 	.equ WTCON,     0xe2700000
 	.equ PS_HOLD,   0xe010e81c
+	.equ GPIO,      0xe0200000
 
 	.syntax unified
 	.arch armv7-a
@@ -58,6 +59,19 @@ go:
 	ldr	r0, =WTCON
 	mov	r3, #0
 	str	r3, [r0]
+
+	/*
+	 * All GPIO interrupts masked, none pending. A kernel that starts us by
+	 * kexec leaves its own enabled. The touch chip's, a level interrupt,
+	 * then fires before its driver is there, until Linux switches off the
+	 * line all GPIO banks share ("irq 46: nobody cared").
+	 */
+	ldr	r0, =(GPIO + 0x900)	/* gpa0..gpj4: 22 masks, pending at +0x100 */
+	mov	r5, #22
+	bl	mask_eints
+	ldr	r0, =(GPIO + 0xf00)	/* gph0-3: 4 masks, pending at +0x40 */
+	mov	r5, #4
+	bl	mask_eints
 
 	/* Four horizontal bands: red, green, blue, grey */
 	ldr	r0, =FB_BASE
@@ -133,6 +147,20 @@ mark:	str	r3, [r0], #4
 	mov	r1, r9
 	mov	r2, r10
 	b	payload
+
+/* r0 first mask register, r5 how many. Clobbers r0, r3-r6 */
+mask_eints:
+	mov	r3, #0xff
+	tst	r0, #0x400		/* 0xf00 has it, 0x900 does not */
+	moveq	r4, #0x100
+	movne	r4, #0x40
+1:	str	r3, [r0]
+	str	r3, [r0, r4]		/* write 1 to clear */
+	add	r0, r0, #4
+	subs	r5, r5, #1
+	bne	1b
+	dsb
+	bx	lr
 
 /* Clean+invalidate all data cache levels by set/way. Clobbers r0-r8, r12 */
 flush_dcache:
