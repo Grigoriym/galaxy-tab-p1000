@@ -96,21 +96,42 @@
 			pinctrl-0 = <&pmic_irq>;
 
 			/*
-			 * Only what USB needs. The CPU/core bucks are left as
-			 * the bootloader set them: the driver insists on these
-			 * voltages, but writes them only if the DVS GPIOs are
-			 * given. On P1 those are gph0-2, 3 (buck 1) and gph0-4
-			 * (buck 2), NOT the aries pins (gph0-3, 4 and 5).
+			 * CPU (buck 1) and core (buck 2) voltage: the chip has
+			 * 4 + 2 slots, picked by gph0-2, 3 and gph0-4 (NOT the
+			 * aries pins, gph0-3, 4 and 5). Like Samsung's kernel,
+			 * leave the pins alone: they are pulled to 0 = slot 1,
+			 * and cpufreq rewrites slot 1 over I2C. The driver
+			 * insists on the two lists but uses them only with
+			 * the pins given.
 			 */
-			max8998,pmic-buck1-dvs-voltage = <1275000>, <1200000>,
+			max8998,pmic-buck1-dvs-voltage = <1250000>, <1200000>,
 							 <1050000>, <950000>;
 			max8998,pmic-buck2-dvs-voltage = <1100000>, <1000000>;
 
+			/*
+			 * From mach-p1.c. LDO5, LDO6 (2.8 V) and LDO10 (1.2 V)
+			 * are on from the bootloader and not in mach-p1.c: not
+			 * described, so that nothing switches them off.
+			 */
 			regulators {
+				ldo2_reg: LDO2 {
+					regulator-name = "VALIVE_1.2V";
+					regulator-min-microvolt = <1200000>;
+					regulator-max-microvolt = <1200000>;
+					regulator-always-on;
+				};
+
 				ldo3_reg: LDO3 {
 					regulator-name = "VUSB_1.1V";
 					regulator-min-microvolt = <1100000>;
 					regulator-max-microvolt = <1100000>;
+				};
+
+				ldo4_reg: LDO4 {
+					regulator-name = "VADC_3.3V";
+					regulator-min-microvolt = <3300000>;
+					regulator-max-microvolt = <3300000>;
+					regulator-always-on;
 				};
 
 				ldo7_reg: LDO7 {
@@ -125,8 +146,85 @@
 					regulator-max-microvolt = <3300000>;
 				};
 
+				ldo9_reg: LDO9 {
+					regulator-name = "VCC_2.8V_PDA";
+					regulator-min-microvolt = <2800000>;
+					regulator-max-microvolt = <2800000>;
+					regulator-always-on;
+				};
+
+				ldo11_reg: LDO11 {
+					regulator-name = "CAM_IO_2.8V";
+					regulator-min-microvolt = <2800000>;
+					regulator-max-microvolt = <2800000>;
+				};
+
+				ldo12_reg: LDO12 {
+					regulator-name = "CAM_CIF_1.5V";
+					regulator-min-microvolt = <1500000>;
+					regulator-max-microvolt = <1500000>;
+				};
+
+				ldo13_reg: LDO13 {
+					regulator-name = "CAM_A_2.8V";
+					regulator-min-microvolt = <2800000>;
+					regulator-max-microvolt = <2800000>;
+				};
+
+				ldo14_reg: LDO14 {
+					regulator-name = "CAM_3M_1.2V";
+					regulator-min-microvolt = <1200000>;
+					regulator-max-microvolt = <1200000>;
+				};
+
+				ldo15_reg: LDO15 {
+					regulator-name = "CAM_AF_3.0V";
+					regulator-min-microvolt = <3000000>;
+					regulator-max-microvolt = <3000000>;
+				};
+
+				ldo16_reg: LDO16 {
+					regulator-name = "MOTOR_3.4V";
+					regulator-min-microvolt = <3400000>;
+					regulator-max-microvolt = <3400000>;
+				};
+
+				/* The panel: no display driver holds it, so it must stay on */
+				ldo17_reg: LDO17 {
+					regulator-name = "LVDS_VDD3.3V";
+					regulator-min-microvolt = <3300000>;
+					regulator-max-microvolt = <3300000>;
+					regulator-always-on;
+				};
+
+				/* s5pv210-cpufreq finds these two by name, and never enables them */
+				buck1_reg: BUCK1 {
+					regulator-name = "vddarm";
+					regulator-min-microvolt = <950000>;
+					regulator-max-microvolt = <1350000>;
+					regulator-always-on;
+				};
+
+				buck2_reg: BUCK2 {
+					regulator-name = "vddint";
+					regulator-min-microvolt = <1000000>;
+					regulator-max-microvolt = <1250000>;
+					regulator-always-on;
+				};
+
+				buck3_reg: BUCK3 {
+					regulator-name = "VCC_1.8V";
+					regulator-min-microvolt = <1800000>;
+					regulator-max-microvolt = <1800000>;
+					regulator-always-on;
+				};
+
 				safe1_sreg: ESAFEOUT1 {
 					regulator-name = "SAFEOUT1";
+				};
+
+				safe2_sreg: ESAFEOUT2 {
+					regulator-name = "SAFEOUT2";
 				};
 			};
 		};
@@ -149,6 +247,24 @@
 			interrupts = <7 IRQ_TYPE_EDGE_FALLING>;
 			pinctrl-names = "default";
 			pinctrl-0 = <&musb_irq>;
+		};
+	};
+
+	i2c_fuel: i2c-7 {
+		compatible = "i2c-gpio";
+		sda-gpios = <&gpj3 4 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&gpj3 3 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&fg_i2c_pins>;
+
+		/* 10 mOhm is the chip maker's default, not measured here */
+		fuelgauge@36 {
+			compatible = "maxim,max17042";
+			reg = <0x36>;
+			maxim,rsns-microohm = <10000>;
 		};
 	};
 };
@@ -188,6 +304,12 @@
 
 	musb_i2c_pins: musb-i2c-pins {
 		samsung,pins = "gpj2-7", "gpj2-3";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	fg_i2c_pins: fg-i2c-pins {
+		samsung,pins = "gpj3-3", "gpj3-4";
 		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
 		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
 	};

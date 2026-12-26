@@ -1,0 +1,18 @@
+clk: samsung: s5pv210: point sclk_dmc0 at the divided clock
+
+s5pv210-cpufreq, the only user, scales the DRAM refresh counter from the
+rate of this clock. The alias named the mux before the divider (667 MHz
+instead of 167 MHz on the P1000), so after a change to or from 100 MHz DMC0
+refreshed 4 times too often, and 4 times more again with every kexec.
+
+--- a/drivers/clk/samsung/clk-s5pv210.c
++++ b/drivers/clk/samsung/clk-s5pv210.c
+@@ -707,7 +707,7 @@
+ static const struct samsung_clock_alias s5pv210_aliases[] __initconst = {
+ 	ALIAS(DOUT_APLL, NULL, "armclk"),
+ 	ALIAS(DOUT_HCLKM, NULL, "hclk_msys"),
+-	ALIAS(MOUT_DMC0, NULL, "sclk_dmc0"),
++	ALIAS(DOUT_DMC0, NULL, "sclk_dmc0"),
+ };
+ 
+ /* S5PV210-specific PLLs. */

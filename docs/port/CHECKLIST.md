@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 9 / 15 · **Current step:** 11 (10 waits for the SD card and a decision)
+**Progress:** 10 / 15 · **Current step:** 10
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -8,10 +8,9 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
 | 10 | ⛔ A real Linux system (Alpine) on storage | SD card | put the card in, decision |
-| 11 | Power chip in full, fuel gauge, CPU speed | - | - |
 | 12 | Touchscreen and buttons | - | touch it |
 | 13 | Wi-Fi | - | - |
-| 14 | Backlight and display | 11 | look at it |
+| 14 | Backlight and display | - | look at it |
 | 15 | ⛔ What it is for, and sending the port upstream | 10, 13 | decision |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
@@ -21,20 +20,12 @@ Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step need
 ⛔ **Gated: do not start without asking.** Where should it live? An SD card changes nothing on the
 tablet. The eMMC erases Android's data (the user doesn't need the files, 2026-12-25).
 Recommendation: SD card first (Intenso 32 GB, Class 10, ordered, about 2026-12-28).
+A spare 1 GB card is there now and may be erased (user, 2026-12-26): enough for the slot test and a basic Alpine.
 First test the SD slot, left over from step 9: it is described in the DTS (`sdhci2`, LDO7), but no card was ever
 in it. The card is detected when put in and taken out, shows its size, 100 MB reads without errors in `dmesg`.
 Then: Alpine armv7 root, our initramfs mounts it and hands over, SSH and serial shell from it.
 Verify: boots to Alpine by itself after `reboot`, `apk` works, the initramfs shell is still
 reachable if the storage is missing.
-
-## 11. Power chip in full, fuel gauge, CPU speed
-
-All MAX8998 supplies from `mach-p1.c`. **The pins that select the CPU voltages differ from aries**
-(plan, Hardware). Read the voltages the bootloader set out of the chip first, compare, then let the
-kernel control them. Then MAX17042, then `ARM_S5PV210_CPUFREQ` again.
-**Danger: wrong core voltages can damage the tablet.**
-Verify: read-back voltages match `mach-p1.c`, the CPU changes speed under load without errors for
-10 minutes, supply voltage from the fuel gauge is close to the lab supply's.
 
 ## 12. Touchscreen and buttons
 

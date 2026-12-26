@@ -45,8 +45,8 @@ Not checked: Wi-Fi/sound/camera on the BOJJ2 kernel. Never flash the bootloader.
 Linux 6.18.71 + BusyBox, runs from RAM, mounts no storage by itself (eMMC driver since step 9). Sources, toolchain,
 output in `~/firmware/p1-linux/`. `shim.S` runs first: turns MMU and caches
 off, paints four bands and points the display at 0x5f000000, which Linux uses
-as a simple framebuffer. build.sh applies the patch only to a clean tree: after
-changing the patch, reverse the old one there first.
+as a simple framebuffer. build.sh applies the patches only to a clean tree: after
+changing a patch, reverse the old one there first.
 
 **Try a kernel without flashing**: `port/tabsh --kexec ~/firmware/p1-linux/out/p1-test.img`, back in ~13 s.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
@@ -69,14 +69,31 @@ the PC. Key login only. Copy a file: `ssh -F port/ssh_config tab 'cat > /tmp/x' 
 - The PC's ModemManager holds the serial port for ~25 s after each start, looking for a modem. `tabsh` waits for
   it; `--kexec` checks over SSH first. SSH works during that time.
 
+**Read chip registers** (only reads): `p1regs mem ADDR COUNT`, `p1regs i2c BUS CHIP REG COUNT [w]`, numbers in hex.
+PMIC: `p1regs i2c 3 66 0 2f`, fuel gauge: `p1regs i2c 5 36 0 30 w`. Supplies: `/sys/kernel/debug/regulator/regulator_summary`.
+
+`port/0002-*.patch` fixes a mainline bug: after a visit to 100 MHz the memory (DMC0) was refreshed 4 times too
+often, and 4 times more with each kexec. Check: `p1regs mem f0000030 1` is about 0x500 above 100 MHz.
+
 `build.sh` prints `NOT SET` for any wanted config option that didn't survive.
 
 ## Hardware: what is known
 - **Board revision 18 (0x12)**, from the stock log. `gpio-p1.h` defines several pins two or three times,
   per revision (touch, Wi-Fi enable, CMC623): pick the block for 18.
 - Sbl.bin loads the kernel at 0x32000000 and jumps with its MMU and D-cache on.
-- PMIC MAX8998: I2C on gpj4-0/gpj4-3, address 0x66. In the DTS now: only LDO3 (1.1 V), LDO7 (2.8 V), LDO8 (3.3 V), SAFEOUT1.
-  **CPU voltage select pins: gph0-2, gph0-3 (buck 1), gph0-4 (buck 2)**; aries has gph0-3, 4, 5.
+- PMIC MAX8998: I2C on gpj4-0/gpj4-3, address 0x66. All supplies from `mach-p1.c` are in the DTS. LDO5, 6, 10 are on
+  from the bootloader but not in `mach-p1.c`: not described, so nothing switches them off.
+  **Linux switches off every supply without a user**: what must stay on (CPU, core, LDO17 for the panel) is `always-on`.
+  Camera supplies are off and uncertain: LDO14 is 1.8 V in the stock boot log, 1.2 V in `mach-p1.c`.
+- **CPU and core voltage**, from the table inside the stock BOJJ2 zImage, same as mainline's: 1000 MHz 1.25 V, 800 1.20,
+  400 1.05, 200 and 100 0.95; core 1.10 V, 1.00 at 100 MHz. **Not from `downstream/`'s `cpu-freq.c`**: that is an
+  overclocker's version (1.35 V at 1 GHz). The bootloader leaves 1.30 / 1.15 V at 800 MHz.
+  Select pins: gph0-2, gph0-3 (buck 1), gph0-4 (buck 2); aries has gph0-3, 4, 5. They stay out of the DTS: they are
+  pulled to 0 (slot 1) and slot 1 is rewritten over I2C, as Samsung's own kernel does.
+- Fuel gauge MAX17042: I2C on gpj3-4/gpj3-3, 0x36. `voltage_now` and `current_now` in
+  `/sys/class/power_supply/max170xx_battery` are good: with the supply at 4.20 V it reads 4.14 V at 0.31 A and 4.06 V at
+  0.67 A, which is ~0.2 ohm of leads. The current assumes a 10 mOhm resistor, not measured. Percent, temperature
+  and charge mean nothing without a battery.
 - FSA9480: I2C on gpj2-7/gpj2-3, 0x25. On the PC's Genesys hub it reports a normal USB port (dev1 0x4).
 - Restart: watchdog. SWRESET switches the tablet off. `poweroff -f` works (0 A).
 - Reboot into download mode: the stock kernel writes REBOOT_MODE into the param partition in OneNAND

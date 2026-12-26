@@ -58,3 +58,14 @@ the top), 100 MB read from p2 at 28.6 MB/s, no errors in `dmesg`. Nothing was wr
 Note: only `GPIO_MASSMEMORY_EN` (gpj1-1) is described. The bootloader leaves both enables on; with EN2 (gpj4-1)
 switched off, 20 MB still read the same. The SD card hasn't arrived, so its test moved to step 10.
 Next: step 11 (step 10 waits for the card and the user's decision).
+
+## 11. ✅ Power chip in full, fuel gauge, CPU speed (2026-12-26)
+All supplies from `mach-p1.c`, MAX17042 and `ARM_S5PV210_CPUFREQ` (governor `ondemand`). Values: plan, Hardware.
+Verified on build #19, started by kexec (copy: `~/firmware/p1-linux/out/p1-build19-step11.img`): CPU and core voltage
+read back right at all five speeds; 10 minutes of load with pauses, 5847 speed changes, every hash of RAM and eMMC data
+right, no errors in `dmesg`; the gauge reads 4.06-4.17 V with the supply at 4.20 V. `reboot -f` brings #9 back.
+Note: CPU voltages come from the table in the stock zImage, not from `downstream/`, which holds an overclocker's
+1.35 V. Reading the memory registers before and after a speed change showed a mainline bug, fixed in `port/0002-*.patch`:
+the load tests alone had passed with it. To compare voltage with speed, pin the speed (`userspace`), or it changes between
+two reads. Not looked at: whether the picture flickers during speed changes. Nothing was flashed.
+Next: step 10.

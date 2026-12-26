@@ -6,9 +6,11 @@ W=${W:-$HOME/firmware/p1-linux}; K=$W/linux-6.18.71; O=$W/build; OUT=$W/out; R=$
 export ARCH=arm CROSS_COMPILE=$W/toolchain/bin/arm-linux-gnueabi-
 mkdir -p "$O" "$OUT"
 [ -f "$K/drivers/tty/serial/earlycon-p1fb.c" ] || patch -d "$K" -p1 < "$P/0001-p1-bringup-markers-and-earlycon.patch"
+grep -q 'ALIAS(DOUT_DMC0, NULL, "sclk_dmc0")' "$K/drivers/clk/samsung/clk-s5pv210.c" ||
+	patch -d "$K" -p1 < "$P/0002-s5pv210-sclk-dmc0-after-divider.patch"
 cp "$P/s5pv210-p1.dts" "$K/arch/arm/boot/dts/samsung/"
 make -s -C "$K" O="$O" INSTALL_HDR_PATH="$O/uapi" headers_install
-for t in p1kexec p1onenand; do
+for t in p1kexec p1onenand p1regs; do
 	"${CROSS_COMPILE}gcc" -Os -Wall -marm -march=armv7-a -static -nostdlib -ffreestanding -fno-stack-protector \
 		-I"$O/uapi/include" -o "$OUT/$t" "$P/$t.c"
 done
@@ -19,6 +21,7 @@ nod /dev/console 0600 0 0 c 5 1
 nod /dev/tty0 0600 0 0 c 4 0
 file /bin/busybox $W/initramfs/bin/busybox.static 0755 0 0
 file /bin/p1kexec $OUT/p1kexec 0755 0 0
+file /bin/p1regs $OUT/p1regs 0755 0 0
 file /init $P/init 0755 0 0
 # SSH: see port/fetch-ssh.sh. The host key is fixed, so the PC knows the tablet again
 dir /lib 0755 0 0
