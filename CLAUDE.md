@@ -2,8 +2,8 @@
 
 ## Concept
 A used **Samsung Galaxy Tab GT-P1000** (2010, bought by the user, 2026-12)
-to experiment on. **Goal not decided yet** (open question to the user). The
-obvious candidate: a wall/desk screen for the home Grafana
+to experiment on. **Goal: port mainline Linux to it** (Decisions, below); what it
+is for afterwards is still open. The obvious candidate: a wall/desk screen for the home Grafana
 (`../esp32-home-dashboard`, Grafana `http://192.168.0.139:34897/`), like
 `../esp32-photoframe-dashboard`, but this device is a complete Android
 computer with Wi-Fi and its own screen. So it starts with **software** (does
@@ -24,7 +24,7 @@ One source of truth per fact, never a copy (the user's rule, 2026-10-03):
   OK. Entered 2026-12-21 (label, battery measurements).
 
 **Rule: a new fact about the device goes in its Homebox entry, not here.**
-This file keeps what is this project's own: decisions, milestones.
+This file keeps what is this project's own: decisions, rules. The work itself is in `docs/port/`.
 
 ## Rules for this project
 - **Lithium battery inside.** No metal tools near it, never puncture, bend
@@ -55,7 +55,7 @@ show (label data, connector) is in the Homebox entry.
   5 V buck module in the empty battery bay. No lithium cell left on a charger
   24/7.
 - Samsung 30-pin USB cable: here, adb and Heimdall work
-  (patched Heimdall only, see `docs/next-session.md`). The
+  (patched Heimdall only, see `docs/port/IMPLEMENTATION_PLAN.md`). The
   serial console needs pins 20/21, which that cable doesn't carry: a 30-pin
   breakout board is on the user's shopping list (`docs/port-map.md`).
 - What can run on it (ROMs, postmarketOS, mainline Linux): `docs/options.md`.
@@ -67,37 +67,24 @@ show (label data, connector) is in the Homebox entry.
   `docs/options.md`); its sister phone, the Galaxy S (aries), is in mainline
   and is the starting point. Only the kernel partition gets flashed; **the
   bootloader is never touched** (that is the brick risk), so stock can
-  be put back from download mode (USB port matters: `docs/next-session.md`).
+  be put back from download mode (USB port matters: `docs/port/IMPLEMENTATION_PLAN.md`).
 
-## Milestones
-**Next session starts at `docs/next-session.md`.**
+## Supply and battery (settled)
+- **4.2 V, never above**, 2 A, leads straight onto the red/black wires: a breadboard in the path lost
+  0.5 V and it shut down at "3%". USB and supply together is fine (board 4.17 V).
+- The battery went to recycling with its plug, the wires (AWG 26) are soldered to the socket's legs.
+  Printed plugs (`plug/`, v1 in `plug/archive/`) didn't give reliable contact: dropped, don't propose again.
 
-0. **Look** (no changes): runs from the dummy battery and boots; Android
-   version, bootloader version, download mode (Vol Down + Power) works;
-   anything on it to keep. Facts to Homebox.
-   **State 2026-12-26:** runs from the lab supply; download mode works over USB
-   with the buttons too, on the mouse's hub (`docs/next-session.md`).
-   Supply: **4.2 V, never above**, 2 A, leads straight onto the red/black
-   wires: a breadboard in the path lost 0.5 V and it shut down at "3%". Left: bootloader version (nothing on it to keep, user). The battery
-   went to recycling with its plug, so the wires (AWG 26) are soldered to the
-   socket's legs. Printed plugs (`plug/`, v1 in `plug/archive/`) didn't give
-   reliable contact: dropped, don't propose again. USB + supply at 4.2 V
-   together is fine (board 4.17 V, status Full, supply still sourcing). adb
-   worked under Android, no root. System is T-Mobile Germany (DTM), P1000BOJJ3.
-1. ~~Decide with the user~~: mainline Linux port (above).
-2. **Safety net**: stock firmware for the exact version on disk, EFS backed
-   up, a stock kernel flashed back once with Heimdall to prove recovery.
-   **State 2026-12-25:** firmware on disk is BOJJ2 (no BOJJ3 found), kernel
-   flashed and boots. EFS backup still open.
-   The way back works without Android (buttons, right USB port, 2026-12-26).
-3. **Serial console**: find the UART (board pads or the 30-pin jig mode),
-   read the stock boot log. Optional for now: our kernel can print on the
-   screen instead (`port/`).
-4. **First mainline boot**: minimal DTS from `s5pv210-galaxys.dts` (CPU,
-   RAM, UART), busybox initramfs, a shell on the serial line.
-   **State 2026-12-26: done on the screen instead of serial.** Linux 6.18.71
-   boots, with a root shell over the USB cable (`port/tabsh`).
-5. **Hardware one by one**: storage, display + backlight, touch, Wi-Fi,
-   charger/fuel gauge. The downstream p1 kernel's board file is the map.
-6. **Userspace and upstream**: Alpine/postmarketOS on it; DTS to mainline,
-   port to pmaports.
+## Multi-session work
+Same way as TaigaMobileNova. The port is split into steps, one per session, in `docs/port/`:
+- **`CHECKLIST.md`**: open steps. Its `Progress` / `Current step` header is the only record of how far we are.
+- **`CHECKLIST-DONE.md`**: finished steps with their notes.
+- **`IMPLEMENTATION_PLAN.md`**: the reference: switching on, flashing, what is known. Read it before a step.
+
+**"Do step N" means:** read the checklist and the plan, do exactly that step, run its `Verify:`, move it to
+`CHECKLIST-DONE.md` with a `Note:` (what differed, and which step comes next), update the header. Don't start
+a step whose needs aren't done, don't go beyond it. A step marked ⛔ waits for the user's decision. An answer
+to a later step's question goes in the plan, it doesn't start that step.
+
+**Close a step without being asked:** run the `finalize` skill, put what was learned in the plan, check the
+docs for claims the step made false, commit to local `main` (one commit per step, no push).

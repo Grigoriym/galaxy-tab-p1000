@@ -1,0 +1,97 @@
+# Mainline Linux on the GT-P1000: plan and reference
+
+The goal and the rules are in `CLAUDE.md`, the order of work in [CHECKLIST.md](CHECKLIST.md). This file is what
+a session needs to know to do a step. Update it with what each step taught. Chips, their mainline
+drivers and the dock pins: [../port-map.md](../port-map.md).
+
+## Approach
+- Start from the sister phone (Galaxy S, `s5pv210-aries.dtsi`), take every pin, address and voltage from
+  Samsung's own kernel for this tablet (`mach-p1.c`, `gpio-p1.h`), never from aries unchecked.
+- Only the KERNEL partition is written. Describe only the hardware a step needs.
+- Everything runs from RAM until step 10, so a bad test costs a flash, not data.
+
+## Switch it on
+1. Supply **4.2 V, never above**, 2 A, output off. Leads straight onto the
+   red (+) and black (−) wires, **no breadboard** (it lost 0.5 V and the
+   tablet shut down at "3%"). White wire (NTC) stays open, it runs without.
+2. Output on, hold Power. It should show 100%.
+3. USB cable to the PC. `adb devices` must list it (USB-Debugging is on).
+   Board voltage: `adb shell cat /sys/class/power_supply/battery/batt_vol`,
+   was ~4172 (mV) with USB and supply together. Much above 4250: pull USB.
+4. Download mode: tablet off, Vol Down + Power. Leave it: hold Power ~10 s.
+5. With our kernel, no adb: `port/tabsh 'uname -a'` (USB 0525:a4a7). `/dev/ttyACM0` on this PC is
+   another device, `tabsh` finds the right port by itself.
+
+## Download mode with the buttons: use the mouse's hub
+Off (hold Power ~10 s), then Vol Down + Power, cable in the **Genesys USB 2 hub
+(usb 7-1, where the mouse is)**: the PC sees 04e8:6601 (every time, 6 of 6, 2026-12-26).
+On the Realtek hub (usb 3-1, with the keyboard) it never did. Probable reason,
+not proven: Sbl.bin ignores USB if the FSA9480 reports a wall charger, and that
+hub offers charging. So the way back to stock works without Android.
+
+Flash ours:
+`~/firmware/heimdall-src/new/build/bin/heimdall flash --KERNEL ~/firmware/p1-linux/out/p1-test.img`
+
+**Back to stock Android**, same way with the stock kernel:
+`~/firmware/heimdall-src/new/build/bin/heimdall flash --KERNEL <zImage>`
+(stock one: `bojj2-dtmjj4-ia/unpacked/x-P1000BOJJ2-REV03-ALL-CL618963/zImage`).
+**Not Ubuntu's Heimdall 2.0.2**: it hangs at 0% on this bootloader (twice)
+and leaves the "phone ! PC" screen, from which a retry works. Ours is 2.0.2
+plus `docs/patches/heimdall-2.0.2-no-empty-transfers.patch`.
+After the flash's reboot, replug USB or adb doesn't see the tablet.
+Not checked: Wi-Fi/sound/camera on the BOJJ2 kernel. Never flash the bootloader.
+
+## Our kernel (`port/`, build with `port/build.sh`, ~1 min, flashes nothing)
+Linux 6.18.71 + BusyBox, runs from RAM, no storage drivers. Sources, toolchain,
+output in `~/firmware/p1-linux/`. `shim.S` runs first: turns MMU and caches
+off, paints four bands and points the display at 0x5f000000, which Linux uses
+as a simple framebuffer. build.sh applies the patch only to a clean tree: after
+changing the patch, reverse the old one there first.
+
+`build.sh` prints `NOT SET` for any wanted config option that didn't survive.
+
+## Hardware: what is known
+- **Board revision 18 (0x12)**, from the stock log. `gpio-p1.h` defines several pins two or three times,
+  per revision (touch, Wi-Fi enable, CMC623): pick the block for 18.
+- Sbl.bin loads the kernel at 0x32000000 and jumps with its MMU and D-cache on.
+- PMIC MAX8998: I2C on gpj4-0/gpj4-3, address 0x66. In the DTS now: only LDO3 (1.1 V), LDO8 (3.3 V), SAFEOUT1.
+  **CPU voltage select pins: gph0-2, gph0-3 (buck 1), gph0-4 (buck 2)**; aries has gph0-3, 4, 5.
+- FSA9480: I2C on gpj2-7/gpj2-3, 0x25. On the PC's Genesys hub it reports a normal USB port (dev1 0x4).
+- Restart: watchdog. SWRESET switches the tablet off.
+- Reboot into download mode: the stock kernel writes REBOOT_MODE into the param partition in OneNAND
+  (`drivers/misc/param/param.c`). Means writing that flash, so not without the user's OK.
+- Storage controllers: `sdhci0` eMMC, `sdhci2` SD slot, `sdhci3` Wi-Fi (stock log and `gpio-p1.h`).
+- Wi-Fi files: `~/firmware/galaxy-tab-p1000/tablet-dump/system/etc/wifi/` (`bcm4329_sta.bin`, `nvram_net*.txt`),
+  Bluetooth `system/bin/BCM4329B1_*.hcd`.
+
+## Stock firmware on disk
+**Firmware**: all BOJJ3 links found are dead (multiupload gone, z3x-team
+redirects in a loop). Using BOJJ2 + CSC DTMJJ4 (one build older, same CSC)
+from https://archive.org/details/P1000BOJJ2DTMJJ4V2.2RepairFirmware ,
+sha1 7513e8309a9934b3c0d794f711a6587d78b0268f, into
+`~/firmware/galaxy-tab-p1000/bojj2-dtmjj4-ia/`. Unpacked in `unpacked/`.
+Checked 2026-12-25: archive sha1 and the md5 inside all three Samsung tars
+match; of 936 system files also on the tablet, 806 are identical, 130
+differ (build.prop differs only as BOJJ2 vs BOJJ3 would). The kernel
+(zImage) itself was not compared, but boots.
+Tablet's /system copy: `tablet-dump/system/` (5 files unreadable without
+root; its inner `system/` is a leftover partial copy).
+
+## Partitions
+From `~/firmware/galaxy-tab-p1000/tablet-dump/pit.txt`.
+bml1 IBL+PBL, 2 PIT, 3 EFS, 4 SBL, 5 SBL2, 6 PARAM, **7 KERNEL**,
+8 RECOVERY, 9 FACTORYFS, 10 DBDATAFS, 11 CACHE, 12 MODEM (names from the
+PIT, in order; its sizes match the bml sizes below). Never flash 1, 4, 5.
+
+## Read off the tablet over adb (2026-12-25)
+- ro.build.PDA P1000BOJJ3, built 2010-10-27, CSC P1000DTMJJ4 (DTM),
+  `user/release-keys`, ro.secure 1, no su. ro.bootloader "unknown".
+- CPU ARMv7 rev 2 (0xc08), Hardware GT-P1000, Revision 0012.
+- OneNAND 513024 KB, bml1..12 in KB: 256, 256, 10240, 1280, 1280, 5120, 7680,
+  7680, 337920, 89088, 35840, 16384. Names: Partitions, above.
+- Mounts: stl3 /efs, stl6 /mnt/.lfs (j4fs), stl9 /system, stl10 /dbdata,
+  stl11 /cache (all rfs but stl6), mmcblk0p2 /data, mmcblk0p1 /mnt/sdcard.
+- eMMC 15552512 KB: p1 13455328, p2 1738752, p3 358400.
+- Its toolbox has no grep or head: filter on the PC.
+
+The ~2.6 GB of old files on the internal storage: the user doesn't need them (2026-12-25), not opened.

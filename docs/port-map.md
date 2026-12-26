@@ -37,7 +37,7 @@
 0x35000000 16 MB is shared with the modem (onedram). CyanogenMod's board file
 says the same, minus its own 1 MB log buffer at the top.
 
-## Serial console (milestone 3)
+## Serial console (not needed so far)
 - 30-pin dock connector, from the Replicant wiki (GalaxyTabSerial, tested
   on the Tab 2, "should also work on the Galaxy Tab"; a commercial "UART
   cable for Galaxy Tab P1000 / Tab 2" uses it):
@@ -55,12 +55,4 @@ says the same, minus its own 1 MB log buffer at the top.
 - Getting at pins 20/21: a 30-pin breakout board or the UART cable above;
   the ordinary USB cable doesn't carry them.
 
-## Order of work
-1. Stock boot log: `adb shell dmesg` works without root, saved as
-   `~/firmware/galaxy-tab-p1000/tablet-dump/dmesg-bojj2.txt`.
-2. Mainline: CPU, RAM, screen or UART, initramfs shell (`port/`, in progress).
-3. eMMC / OneNAND, USB gadget (a network link over the cable), then Wi-Fi:
-   a usable headless Linux tablet even before the screen works.
-4. Display (CMC623 + LVDS + panel): port the init sequence from downstream.
-   Until then the inherited framebuffer does.
-5. Touch, audio, sensors.
+Order of work: `docs/port/CHECKLIST.md`. Stock boot log: `~/firmware/galaxy-tab-p1000/tablet-dump/dmesg-bojj2.txt`.

@@ -1,0 +1,26 @@
+# Mainline Linux on the GT-P1000: done steps
+
+## 1. ✅ Look: does it run, what is on it (2026-12-25)
+Runs without a battery from the lab supply, stock Android boots, adb works.
+Note: bootloader version was never read. Nothing on it to keep (user).
+
+## 2. ✅ Prove the way back (2026-12-25)
+A stock kernel was flashed with Heimdall and Android booted.
+Note: BOJJ2 kernel on the BOJJ3 system, the original BOJJ3 kernel is gone. Needs our patched Heimdall.
+The EFS backup was part of this and is still open: it is step 7 now.
+
+## 3. ✅ Our own code on the screen (2026-12-25)
+`port/shim.S` paints bands and gives Linux a framebuffer.
+Note: the bootloader accepts unsigned kernels. The serial console is not needed so far.
+
+## 4. ✅ Mainline Linux 6.18 boots to userspace (2026-12-26)
+Commit `0f0be23`.
+Note: three things in the way. Sbl.bin jumps to the kernel with MMU and D-cache on, the shim now
+turns them off. Our own earlycon hit `BUG()` after `paging_init()`. cpufreq flooded the log without a
+regulator, so it is off until step 11.
+
+## 5. ✅ Root shell over USB, and a restart that works (2026-12-26)
+Commit `cdeed75`. `port/tabsh 'command'` from the PC.
+Verified: shell answers, UDC `configured`; `reboot -f` is back with a new boot_id in ~7 s.
+Note: mainline's SWRESET restart switched the tablet off (0 A), so it restarts through the watchdog like
+the stock kernel. `poweroff` is built in but not tested. Next: step 6.
