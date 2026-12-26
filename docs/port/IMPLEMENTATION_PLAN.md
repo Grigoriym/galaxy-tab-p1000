@@ -157,7 +157,8 @@ To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 1
   pulled to 0 (slot 1) and slot 1 is rewritten over I2C, as Samsung's own kernel does.
 - Fuel gauge MAX17042: I2C on gpj3-4/gpj3-3, 0x36. `voltage_now` and `current_now` in
   `/sys/class/power_supply/max170xx_battery` are good: with the supply at 4.20 V it reads 4.14 V at 0.31 A and 4.06 V at
-  0.67 A, which is ~0.2 ohm of leads. The current assumes a 10 mOhm resistor, not measured. Percent, temperature
+  0.67 A, which is ~0.2 ohm of leads. The current assumes a 10 mOhm resistor, not measured. With USB plugged in it shows only the part
+  the PC doesn't supply: measure consumption over Wi-Fi, cable out. Percent, temperature
   and charge mean nothing without a battery.
 - FSA9480: I2C on gpj2-7/gpj2-3, 0x25. On the PC's Genesys hub it reports a normal USB port (dev1 0x4).
 - Restart: watchdog. SWRESET switches the tablet off. `poweroff -f` works (0 A).

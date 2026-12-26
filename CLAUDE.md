@@ -51,8 +51,8 @@ show (label data, connector) is in the Homebox entry.
 ## Decisions
 - **Runs without a battery** (decided 2026-12-21, working 2026-12-25): lab
   supply at 4.2 V (never above), 2 A, straight onto wires soldered to the
-  battery socket's legs; the NTC wire can stay open. For the wall later: a
-  5 V buck module in the empty battery bay. No lithium cell left on a charger
+  battery socket's legs; the NTC wire can stay open. For the wall: a 5 V
+  charger and a buck-boost converter in the empty battery bay (checklist, step 21). No lithium cell left on a charger
   24/7.
 - Samsung 30-pin USB cable: here, adb and Heimdall work
   (patched Heimdall only, see `docs/port/IMPLEMENTATION_PLAN.md`). The

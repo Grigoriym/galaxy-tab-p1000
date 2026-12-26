@@ -10,7 +10,7 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | 16 | Real display driver | - | look at it |
 | 18 | Does it run for days | - | - |
 | 19 | ⛔ Sending the port upstream | - | decision |
-| 21 | Wall power instead of the lab supply | converter to buy | everything |
+| 21 | Wall power instead of the lab supply | the converter | everything |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
 
@@ -23,8 +23,7 @@ Verify: the panel is off, then on again with the same picture; the same after a 
 
 ## 18. Does it run for days
 
-`dash` was tested for minutes, with one outage of 3.5 minutes made by a blocked route. Look at its memory (39 MB after 7 minutes,
-`VmRSS` in `/proc/$(pidof dash)/status`), at `/tmp/dash.log`, and at what happens when Wi-Fi itself goes away.
+`dash` was tested for minutes, with one outage of 3.5 minutes made by a blocked route. Runs since 2026-12-26 17:12 (check `uptime`: a restart begins the count again). Look at its memory (42 MB after 19 minutes, `VmRSS` in `/proc/$(pidof dash)/status`), at `/tmp/dash.log`, and at what happens when Wi-Fi itself goes away.
 Verify: after two days the page is current and free memory isn't shrinking.
 
 ## 19. ⛔ Sending the port upstream
@@ -34,19 +33,25 @@ publishing needs the user's OK.
 
 ## 21. Wall power instead of the lab supply
 
-USB charger (5 V) -> USB-C breakout (owned, has the 5.1k resistors) -> converter in the empty battery bay -> the red/black wires.
-- Measured 2026-12-26 by the fuel gauge, **USB unplugged** (with it in, the PC supplies part and the gauge shows far less): 0.57 A in
-  normal use, 0.78 with backlight 80, 1.10 A at most with CPU and Wi-Fi busy too. Readings every 0.4 s, short peaks don't show.
-  The board had 3.96 V then, with the lab supply at 4.2 V: the leads to it lose the rest.
-- Converter: 5 V to 4.2 V leaves only 0.8 V, less after a cable. Many step-down modules need more, so a buck-boost one. Candidate:
-  Pololu S9V11MA (#2869), 2-16 V in, 2.5-9 V out, 11-turn trimmer, 1.5 A. #5719 is the cheaper one, trimmer turns not stated.
-  Not bought. 5 V in and not 12 V: the owned breakouts give 5 V, and a broken converter would put less on the battery wires.
+A 5 V charger with two ports, 2 A or more. Port 1: USB-C breakout (owned, has the 5.1k resistors) -> converter at 4.10 V in the
+empty battery bay -> the red/black wires; this runs the tablet. Port 2: the normal Samsung 30-pin cable into the dock connector; this
+only makes it start by itself after a power cut. If two cables on the wall bother the user: one cable, and a second Samsung cable cut
+open onto the same 5 V. No 30-pin to USB-C adapter found for Samsung's plug (Apple's 30-pin is another one).
+**The dock plug stays removable, the bottom edge reachable**: the PC cable goes there for flashing, or when Wi-Fi is broken.
+
+- Converter chosen: Pololu S9V11MA (#2869), Eckstein PO2869, 12.84 EUR; two suggested, one as a spare. Ordered or not: ask the user.
+  2-16 V in, 2.5-9 V out, 11-turn trimmer, 1.5 A, 13 x 15 mm. Not #2868 (cuts off at low input). Second choice #5719. Dropped:
+  TPS63020 boards (one seller gives 1.2 A at 4.2 V), 12 V in (a broken converter could put that on the battery wires).
 - Set it to 4.10 V without load: it may read up to 3 % high at light load, and 4.2 V is the limit. No protection against swapped + and -.
-- Cold start with the lab supply limited to 1.2 A: works (user, 2026-12-26). So 1.5 A is enough, with ~0.4 A to spare.
-- It does not start by itself when power comes back on the battery wires (supply off 10 s, on again). It does when 5 V arrives at
-  the dock connector: off, supply on, USB cable plugged in, dashboard complete 15 s after the kernel started (2026-12-26). So the
-  charger's 5 V should feed the dock connector's 5 V pins too. It also
-  starts when the cable stays in and the supply goes off for 10 s and on again. Not tested: a charger instead of a PC, and both
-  going off together. The SD card's file system recovered by itself after the cut.
-Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; a cold start works, and it
-starts by itself when the wall plug is pulled and put back.
+- Measured 2026-12-26, **USB unplugged** (with it in, the PC supplies part and the fuel gauge shows far less): 0.57 A in normal use,
+  0.78 with backlight 80, 1.10 at most with CPU and Wi-Fi busy too (readings every 0.4 s). Cold start works with a 1.2 A limit.
+- Power back on the battery wires alone doesn't start it. With 5 V at the dock connector it starts: cable plugged in while off, and
+  cable left in while the supply was off for 10 s. The SD card's file system recovered by itself each time.
+
+In this order: 1. converter alone, set the voltage. 2. Lab supply (5 V) -> converter -> tablet, full load. 3. Charger instead of the lab
+supply. 4. Charger at the dock connector too: does it start the tablet as the PC does, and do converter and the tablet's own
+charging circuit get along? 5. Pull the plug and put it back. 6. Build it in, insulated.
+Can be done before the converter is here (offered, not decided): `dash/install.sh` and `port/tabsh --kexec` over Wi-Fi, only USB so far;
+a fixed address for the tablet in the router (user), now 192.168.0.75.
+Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; it starts by
+itself when the wall plug is pulled and put back.
