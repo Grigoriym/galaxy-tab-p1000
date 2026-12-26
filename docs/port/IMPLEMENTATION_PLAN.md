@@ -191,6 +191,9 @@ always-on part running (`p1regs mem e010c204 1`: 0x89), so camera (bit 5), video
 only the camera one, on while FIMC is in use; another block needs its bit there and `power-domains` in the DTS.
 **A block that probes without an error but whose registers all read 0 has no power.** State: `/sys/kernel/debug/pm_genpd/pm_genpd_summary`.
 
+`port/0012-*.patch` changes two waiting times of the sound chip in mainline: 130 ms between off and on (was 36), 20 ms until the first access (was 3). With the old
+ones it often doesn't answer ("Failed to write 102 = 3: -6", then an error for every register). Measured on our chip, revision D.
+
 **Interrupts after a kexec**: the old kernel leaves its GPIO interrupts on. A level one fires before its driver is there,
 and Linux then switches off the line that all banks except gph share (`irq 46: nobody cared`): the device probes fine
 but never reports. So `shim.S` masks them all. A device that works after a cold boot but is dead after a kexec:
@@ -214,6 +217,15 @@ To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 1
 
 **Backlight**: `/sys/class/backlight/cmc623/`: `brightness` 0-80 (80 is the most Samsung's kernel uses on this panel), `bl_power` 4 is off,
 0 is on with the old brightness. The bootloader leaves 28; from #29 on it is 28 after a kexec too, until `dash` sets its own. Off saves ~0.1 A at 28.
+
+**Sound** (since build #42, not flashed yet): WM8994, our card driver is `port/0011-*.patch`; aries' insists on that phone's dock, headset and modem parts. Speakers only so far.
+- Once: `port/sound-setup.sh [--wifi] [VOLUME]` installs `alsa-utils`, opens the way from the player to the speakers (all closed in the chip by default) and keeps it for every start.
+  Default 57 (0 dB); Samsung's kernel uses 62 and 6 dB more in the "Speaker Boost". Play: `aplay FILE.wav`.
+- The chip has power only while something plays and 5 s after: `/sys/bus/i2c/devices/8-001a/power/runtime_status`. What is on: `/sys/kernel/debug/asoc/P1000/wm8994-codec/dapm/`.
+- Its registers: `/sys/kernel/debug/regmap/8-001a/registers`, only while it is on. **Not `p1regs`**: that sends 8-bit register numbers, this chip has 16-bit ones, and it shows zeros.
+- The driver removes four of mainline's routes for revision D (`AIF1DACDAT` and `AIF2DACDAT` lead into each other): the kernel takes the loop for a source and never switches off.
+  For anything on the second interface (modem) they would have to come back.
+- "Failed to request Mic1 detect IRQ" in `dmesg` is normal: the chip's interrupt isn't described.
 
 **Light behind the keys** (since build #30, `port/0006-*.patch`): `/sys/class/leds/button-backlight/brightness`, 0 off, 1 dim, 2 bright (0.5 and 2 mA
 according to Samsung's code, not measured). `dash` sets it, but only when it changes: a value written by hand stays until then.
@@ -278,6 +290,8 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
 - Restart: watchdog. SWRESET switches the tablet off. `poweroff -f` works (0 A).
 - Reboot into download mode: the stock kernel writes REBOOT_MODE into the param partition in OneNAND
   (`drivers/misc/param/param.c`). Means writing that flash, so not without the user's OK.
+- Sound chip: WM8994 revision D, I2C on mp05-3 (data) and mp05-2 (clock), 0x1a, bus 8. Power: `CODEC_LDO_EN` gpf3-4, for its own two regulators. Clock: 24 MHz crystal on the processor's XCLKOUT.
+  I2S0 on gpi-0, 2, 3, 4; the chip makes the bit clocks. Two speakers, SPKOUTL and SPKOUTR.
 - Light sensor: BH1721, mainline's `bh1750.c` (since build #39), I2C on gpj3-0 (data) and gpj3-1 (clock), 0x23, reset gpg2-2, active low (the SD slot's card
   detect by name, ours is gph3-4). `/sys/bus/iio/devices/iio:device0/in_illuminance_raw` x 0.83 is lux, 0.16 s a reading. No supply described: works, probably from LDO9 (always on).
   Somewhere near the front camera. The compass (AK8973, 0x1c) is on the same bus by Samsung's code, not tried. New `i2c-gpio` buses go last in the DTS: the numbers `p1regs i2c` takes follow the order.

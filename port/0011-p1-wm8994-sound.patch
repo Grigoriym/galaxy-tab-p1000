@@ -1,0 +1,239 @@
+ASoC: samsung: sound for the Galaxy Tab GT-P1000 (WM8994)
+
+The Galaxy S driver for the same codec insists on parts of that phone. This one has the two
+speakers and nothing else yet.
+
+diff -urN a/sound/soc/samsung/Kconfig b/sound/soc/samsung/Kconfig
+--- a/sound/soc/samsung/Kconfig	2026-12-26 23:42:43.047636526 +0100
++++ b/sound/soc/samsung/Kconfig	2026-12-26 23:42:43.060714660 +0100
+@@ -148,4 +148,14 @@
+ 	help
+ 	  Say Y if you want to add support for SoC audio on the Midas boards.
+ 
++config SND_SOC_SAMSUNG_P1_WM8994
++	tristate "SoC I2S Audio support for WM8994 on the Galaxy Tab GT-P1000"
++	depends on SND_SOC_SAMSUNG && I2C
++	select MFD_WM8994
++	select SND_SOC_WM8994
++	select SND_SAMSUNG_I2S
++	help
++	  Say Y if you want sound from the speakers of the Samsung Galaxy Tab
++	  GT-P1000.
++
+ endif #SND_SOC_SAMSUNG
+diff -urN a/sound/soc/samsung/Makefile b/sound/soc/samsung/Makefile
+--- a/sound/soc/samsung/Makefile	2026-12-26 23:42:43.047660847 +0100
++++ b/sound/soc/samsung/Makefile	2026-12-26 23:42:43.060794831 +0100
+@@ -27,6 +27,7 @@
+ snd-soc-tm2-wm5110-y := tm2_wm5110.o
+ snd-soc-aries-wm8994-y := aries_wm8994.o
+ snd-soc-midas-wm1811-y := midas_wm1811.o
++snd-soc-p1-wm8994-y := p1_wm8994.o
+ 
+ obj-$(CONFIG_SND_SOC_SAMSUNG_SMDK_WM8994) += snd-soc-smdk-wm8994.o
+ obj-$(CONFIG_SND_SOC_SNOW) += snd-soc-snow.o
+@@ -42,3 +43,4 @@
+ obj-$(CONFIG_SND_SOC_SAMSUNG_TM2_WM5110) += snd-soc-tm2-wm5110.o
+ obj-$(CONFIG_SND_SOC_SAMSUNG_ARIES_WM8994) += snd-soc-aries-wm8994.o
+ obj-$(CONFIG_SND_SOC_SAMSUNG_MIDAS_WM1811) += snd-soc-midas-wm1811.o
++obj-$(CONFIG_SND_SOC_SAMSUNG_P1_WM8994) += snd-soc-p1-wm8994.o
+diff -urN a/sound/soc/samsung/p1_wm8994.c b/sound/soc/samsung/p1_wm8994.c
+--- a/sound/soc/samsung/p1_wm8994.c	1970-01-01 01:00:00.000000000 +0100
++++ b/sound/soc/samsung/p1_wm8994.c	2026-12-26 23:47:48.676442864 +0100
+@@ -0,0 +1,196 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Sound of the Samsung Galaxy Tab GT-P1000: WM8994 on I2S0, two speakers.
++ *
++ * The codec makes the bit and frame clocks, from the 24 MHz crystal through its
++ * own PLL, as on the Galaxy S (aries_wm8994.c, which this follows). That driver
++ * can't be used here: it insists on the phone's dock, headset and modem parts.
++ */
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <sound/pcm_params.h>
++#include <sound/soc.h>
++
++#include "i2s.h"
++#include "../codecs/wm8994.h"
++
++#define P1_MCLK1_FREQ 24000000
++
++static int p1_hw_params(struct snd_pcm_substream *substream,
++			struct snd_pcm_hw_params *params)
++{
++	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
++	struct snd_soc_dai *codec_dai = snd_soc_rtd_to_codec(rtd, 0);
++	unsigned int rate = params_rate(params), pll_out;
++	int ret;
++
++	/* The codec wants 3 MHz or more */
++	if (params_width(params) == 24)
++		pll_out = rate * 384;
++	else if (rate <= 11025)
++		pll_out = rate * 512;
++	else
++		pll_out = rate * 256;
++
++	ret = snd_soc_dai_set_pll(codec_dai, WM8994_FLL1, WM8994_FLL_SRC_MCLK1,
++				  P1_MCLK1_FREQ, pll_out);
++	if (ret < 0)
++		return ret;
++
++	return snd_soc_dai_set_sysclk(codec_dai, WM8994_SYSCLK_FLL1, pll_out,
++				      SND_SOC_CLOCK_IN);
++}
++
++/* Back to the crystal, then the PLL can stop */
++static int p1_hw_free(struct snd_pcm_substream *substream)
++{
++	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
++	struct snd_soc_dai *codec_dai = snd_soc_rtd_to_codec(rtd, 0);
++	int ret;
++
++	ret = snd_soc_dai_set_sysclk(codec_dai, WM8994_SYSCLK_MCLK1,
++				     P1_MCLK1_FREQ, SND_SOC_CLOCK_IN);
++	if (ret < 0)
++		return ret;
++
++	return snd_soc_dai_set_pll(codec_dai, WM8994_FLL1, WM8994_FLL_SRC_MCLK1,
++				   P1_MCLK1_FREQ, 0);
++}
++
++static const struct snd_soc_ops p1_ops = {
++	.hw_params = p1_hw_params,
++	.hw_free = p1_hw_free,
++};
++
++SND_SOC_DAILINK_DEFS(aif1,
++	DAILINK_COMP_ARRAY(COMP_CPU(SAMSUNG_I2S_DAI)),
++	DAILINK_COMP_ARRAY(COMP_CODEC(NULL, "wm8994-aif1")),
++	DAILINK_COMP_ARRAY(COMP_EMPTY()));
++
++static struct snd_soc_dai_link p1_dai[] = {
++	{
++		.name = "WM8994 AIF1",
++		.stream_name = "HiFi",
++		.dai_fmt = SND_SOC_DAIFMT_I2S | SND_SOC_DAIFMT_NB_NF |
++			   SND_SOC_DAIFMT_CBP_CFP,
++		.ops = &p1_ops,
++		SND_SOC_DAILINK_REG(aif1),
++	},
++};
++
++static const struct snd_kcontrol_new p1_controls[] = {
++	SOC_DAPM_PIN_SWITCH("Speakers"),
++};
++
++static const struct snd_soc_dapm_widget p1_widgets[] = {
++	SND_SOC_DAPM_SPK("Speakers", NULL),
++};
++
++static const struct snd_soc_dapm_route p1_routes[] = {
++	{ "Speakers", NULL, "SPKOUTLP" },
++	{ "Speakers", NULL, "SPKOUTLN" },
++	{ "Speakers", NULL, "SPKOUTRP" },
++	{ "Speakers", NULL, "SPKOUTRN" },
++};
++
++/*
++ * On revision D the codec driver joins its first two interfaces with routes in
++ * both directions. DAPM takes such a loop for a source, so after the first sound
++ * the speakers and the codec would stay on for good. The second interface goes to
++ * the modem, which isn't used.
++ */
++static const struct snd_soc_dapm_route p1_loops[] = {
++	{ "AIF1DACDAT", NULL, "AIF2DACDAT" },
++	{ "AIF2DACDAT", NULL, "AIF1DACDAT" },
++	{ "AIF1ADCDAT", NULL, "AIF2ADCDAT" },
++	{ "AIF2ADCDAT", NULL, "AIF1ADCDAT" },
++};
++
++static int p1_late_probe(struct snd_soc_card *card)
++{
++	struct snd_soc_pcm_runtime *rtd;
++	struct snd_soc_component *codec;
++
++	rtd = snd_soc_get_pcm_runtime(card, &card->dai_link[0]);
++	if (!rtd)
++		return -ENODEV;
++	codec = snd_soc_rtd_to_codec(rtd, 0)->component;
++
++	return snd_soc_dapm_del_routes(snd_soc_component_to_dapm(codec), p1_loops,
++				       ARRAY_SIZE(p1_loops));
++}
++
++static struct snd_soc_card p1_card = {
++	.name = "P1000",
++	.owner = THIS_MODULE,
++	.dai_link = p1_dai,
++	.num_links = ARRAY_SIZE(p1_dai),
++	.controls = p1_controls,
++	.num_controls = ARRAY_SIZE(p1_controls),
++	.dapm_widgets = p1_widgets,
++	.num_dapm_widgets = ARRAY_SIZE(p1_widgets),
++	.dapm_routes = p1_routes,
++	.num_dapm_routes = ARRAY_SIZE(p1_routes),
++	.fully_routed = true,
++	.late_probe = p1_late_probe,
++};
++
++static void p1_put_node(void *np)
++{
++	of_node_put(np);
++}
++
++static struct device_node *p1_node(struct device *dev, const char *name)
++{
++	struct device_node *np = of_parse_phandle(dev->of_node, name, 0);
++	int ret;
++
++	if (!np)
++		return ERR_PTR(dev_err_probe(dev, -EINVAL, "no %s\n", name));
++	ret = devm_add_action_or_reset(dev, p1_put_node, np);
++
++	return ret ? ERR_PTR(ret) : np;
++}
++
++static int p1_sound_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct device_node *cpu, *codec;
++	int ret;
++
++	cpu = p1_node(dev, "samsung,i2s-controller");
++	if (IS_ERR(cpu))
++		return PTR_ERR(cpu);
++	codec = p1_node(dev, "samsung,audio-codec");
++	if (IS_ERR(codec))
++		return PTR_ERR(codec);
++
++	p1_dai[0].cpus->of_node = cpu;
++	p1_dai[0].platforms->of_node = cpu;
++	p1_dai[0].codecs->of_node = codec;
++	p1_card.dev = dev;
++
++	ret = devm_snd_soc_register_card(dev, &p1_card);
++
++	return ret ? dev_err_probe(dev, ret, "no sound card\n") : 0;
++}
++
++static const struct of_device_id p1_sound_of_match[] = {
++	{ .compatible = "samsung,p1-wm8994" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, p1_sound_of_match);
++
++static struct platform_driver p1_sound_driver = {
++	.driver = {
++		.name = "p1-wm8994",
++		.of_match_table = p1_sound_of_match,
++		.pm = &snd_soc_pm_ops,
++	},
++	.probe = p1_sound_probe,
++};
++module_platform_driver(p1_sound_driver);
++
++MODULE_DESCRIPTION("Sound of the Samsung Galaxy Tab GT-P1000");
++MODULE_LICENSE("GPL");

@@ -282,3 +282,14 @@ Note: Samsung's pins and address were right at once. Ten equal readings looked l
 It may stay unused: the user is no fan of automatic brightness.
 Not tried: daylight; the new `dash` on an older kernel, where Settings should have no switch.
 Next: step 21, when the converter is here.
+
+## 33. ✅ Sound: the speakers (2026-12-26)
+Both speakers play. Own small sound card driver (`port/0011-*.patch`), and longer pauses for the sound chip's power (`port/0012-*.patch`). Nothing flashed: test
+kernels #40 to #42 by kexec, #42 is kept as `~/firmware/p1-linux/out/p1-build42-step33.img`. How to use it: plan, Sound.
+Verified: the user heard both, clearly from different places; 5 s files take 5.1 s at 44.1 and 48 kHz (5.5 s when the chip has to start first); no errors in `dmesg`; the chip is off
+again 5 s after the last sound, and came back each time; the settings are there after a restart; dashboard complete 15 s after the start.
+Note: the first kernel had a sound card and every register access failed. Measured by switching the chip's power pin by hand: after less than 125 ms off it often never
+answers again, and it needs up to 15 ms to start; mainline allowed 36 and 3. Then everything played well and the chip never went off again, which only a look at its
+state after playing showed: two routes in mainline that lead into each other.
+Not tried: which speaker is left (the user couldn't tell, not even with noise bursts), Samsung's full volume, its equaliser, a start of this kernel from the bootloader.
+Next: step 34 or any other; 21 when the converter is here.

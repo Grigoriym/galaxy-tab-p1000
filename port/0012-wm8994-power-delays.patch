@@ -1,0 +1,32 @@
+regulator: wm8994: longer pauses when the codec is switched off and on
+
+On the Galaxy Tab GT-P1000 (WM8994 revision D) the chip often stays silent when its power comes
+back after 36 or 60 ms; from 125 ms on it always came back. The first answer took up to 15 ms, not 3.
+Samsung's kernel waits 125 ms and 10 ms. Without this the sound card is there, but every register
+access fails.
+
+diff -urN a/drivers/regulator/wm8994-regulator.c b/drivers/regulator/wm8994-regulator.c
+--- a/drivers/regulator/wm8994-regulator.c	2026-12-26 23:45:49.049152120 +0100
++++ b/drivers/regulator/wm8994-regulator.c	2026-12-26 23:45:49.057490852 +0100
+@@ -81,8 +81,8 @@
+ 		.ops = &wm8994_ldo1_ops,
+ 		.min_uV = 2400000,
+ 		.uV_step = 100000,
+-		.enable_time = 3000,
+-		.off_on_delay = 36000,
++		.enable_time = 20000,
++		.off_on_delay = 130000,
+ 		.owner = THIS_MODULE,
+ 	},
+ 	{
+@@ -93,8 +93,8 @@
+ 		.vsel_reg = WM8994_LDO_2,
+ 		.vsel_mask = WM8994_LDO2_VSEL_MASK,
+ 		.ops = &wm8994_ldo2_ops,
+-		.enable_time = 3000,
+-		.off_on_delay = 36000,
++		.enable_time = 20000,
++		.off_on_delay = 130000,
+ 		.owner = THIS_MODULE,
+ 	},
+ };

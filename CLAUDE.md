@@ -67,6 +67,7 @@ show (label data, connector) is in the Homebox entry.
   the Grafana dashboard, never copied here; `dash/pages.go` only says where each panel goes.
 - **2026-12-26: no ready-made desktop.** `dash/` has its own home screen: Dashboard, Settings, System (what the tablet says about itself), Touch (a place to draw, to test the touchscreen), Camera, room for more. It starts with the dashboard.
 - **2026-12-26: Camera app:** pictures stay on the tablet's SD card (`dash/photos.sh` copies them), and only the open app may switch the camera on. The user doesn't plan to use the camera: no work on its picture quality unless asked.
+- **2026-12-26: the usual hardware gets done just in case** (sound, motion sensor, compass, gyroscope, Bluetooth: steps 33 to 37), no use for it planned.
 - **2026-12-21: goal = port mainline Linux to it** (user: "fine with
   breaking new grounds"). Nobody has done this tablet (see
   `docs/options.md`); its sister phone, the Galaxy S (aries), is in mainline

@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 28 / 29 (17, 18 and 19 dropped) · **Current step:** 21 (waits for the converter)
+**Progress:** 29 / 34 (17, 18 and 19 dropped) · **Current step:** 34 (21 waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -8,6 +8,10 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
 | 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
+| 34 | Sound: headphone socket, microphone | | headphones, talk |
+| 35 | Motion sensor: the screen turns by itself | | turn it |
+| 36 | Compass and gyroscope | | turn it |
+| 37 | Bluetooth | | |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
 
@@ -35,6 +39,29 @@ supply. 4. Charger at the dock connector too: does it start the tablet as the PC
 charging circuit get along? 5. Pull the plug and put it back. 6. Build it in, insulated.
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; it starts by
 itself when the wall plug is pulled and put back.
+
+## 34. Sound: headphone socket, microphone
+
+Samsung's pins: plugged in `GPIO_DET_35` gph1-0, button on the cable gph1-4, power for the main microphone gpj4-2, for the headset's mp01-5 (board 18; other
+revisions have others). Headphones are HPOUT1.
+Verify: music in the headphones, speakers silent while they are plugged in and back afterwards; a recording that can be understood.
+
+## 35. Motion sensor: the screen turns by itself
+
+BMA020, 0x38, with the gyroscope on an own I2C: gpj3-6 (data), gpj3-7 (clock). Interrupt gph0-1. Mainline's `bma180.c` has its relatives (BMA023, BMA150,
+SMB380), so probably by one of their names. In `dash/`: a switch in Settings, as with the brightness.
+Verify: about 1 g on the right axis in four positions; the picture turns after a moment, not at a short tilt, and stays when the tablet lies flat.
+
+## 36. Compass and gyroscope
+
+AK8973 (**no driver in mainline**; 0x1c, on the light sensor's I2C; reset gpb-1, interrupt gph3-2) and L3G4200D (0x68, on the motion sensor's; interrupt gph2-2). Only the kernel; no use for them yet.
+Verify: the compass follows a turn of the tablet, the gyroscope shows about 0 at rest and the right sign when turned.
+
+## 37. Bluetooth
+
+In the Wi-Fi chip (BCM4329): UART0 with flow control (gpa0-0 to 3), reset gpb-3, wake gpj2-4, wakes the CPU gph2-5, firmware `BCM4329B1_*.hcd` from the tablet's own
+Android (not ours to publish). It shares its enable pin with Wi-Fi: Wi-Fi must survive Bluetooth going on and off.
+Verify: a scan finds a device nearby, Wi-Fi works meanwhile.
 
 ## Backlog
 

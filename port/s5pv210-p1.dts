@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, screen, USB, storage, touch, buttons, Wi-Fi, backlight,
- * front camera. */
+ * front camera, sound. */
 /dts-v1/;
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
@@ -398,6 +398,57 @@
 			reset-gpios = <&gpg2 2 GPIO_ACTIVE_LOW>;
 		};
 	};
+
+	/* Samsung's i2c-4. Last for the same reason */
+	i2c_sound: i2c-11 {
+		compatible = "i2c-gpio";
+		sda-gpios = <&mp05 3 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&mp05 2 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&sound_i2c_pins>;
+
+		/*
+		 * CODEC_LDO_EN switches the chip's own two regulators. The other
+		 * supplies are always on; which ones they are is a guess after aries
+		 * (the speakers' is probably the battery), nothing depends on it.
+		 */
+		wm8994: audio-codec@1a {
+			compatible = "wlf,wm8994";
+			reg = <0x1a>;
+			#sound-dai-cells = <0>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			clocks = <&clocks MOUT_CLKOUT>;
+			clock-names = "MCLK1";
+			assigned-clocks = <&clocks MOUT_CLKOUT>;
+			assigned-clock-parents = <&xusbxti>;
+			AVDD2-supply = <&buck3_reg>;
+			DBVDD-supply = <&buck3_reg>;
+			CPVDD-supply = <&buck3_reg>;
+			SPKVDD1-supply = <&buck3_reg>;
+			SPKVDD2-supply = <&buck3_reg>;
+			wlf,ldo1ena-gpios = <&gpf3 4 GPIO_ACTIVE_HIGH>;
+			wlf,ldo2ena-gpios = <&gpf3 4 GPIO_ACTIVE_HIGH>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&codec_ldo_pin>;
+		};
+	};
+
+	sound {
+		compatible = "samsung,p1-wm8994";
+		samsung,i2s-controller = <&i2s0>;
+		samsung,audio-codec = <&wm8994>;
+	};
+};
+
+/* The codec makes the clocks. DMA channels as on aries */
+&i2s0 {
+	pinctrl-0 = <&i2s0_codec_pins>;
+	dmas = <&pdma0 10>, <&pdma0 9>, <&pdma0 11>;
+	status = "okay";
 };
 
 &fimd {
@@ -621,6 +672,26 @@
 
 	light_reset_pin: light-reset-pin {
 		samsung,pins = "gpg2-2";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	sound_i2c_pins: sound-i2c-pins {
+		samsung,pins = "mp05-2", "mp05-3";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	codec_ldo_pin: codec-ldo-pin {
+		samsung,pins = "gpf3-4";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	/* gpi-1, 5 and 6 of this port are not connected */
+	i2s0_codec_pins: i2s0-codec-pins {
+		samsung,pins = "gpi-0", "gpi-2", "gpi-3", "gpi-4";
+		samsung,pin-function = <S5PV210_PIN_FUNC_2>;
 		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
 		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
 	};

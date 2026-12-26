@@ -21,7 +21,8 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 | Trying a kernel without flashing | yes, with kexec over USB or Wi-Fi |
 | Front camera | yes: live picture and photos in 1280x960, 15 pictures per second |
 | Light sensor | yes: the brightness can follow the light in the room |
-| Sound, Bluetooth, motion sensors, compass, back camera, 3G modem, GPU | not done |
+| Sound | the two speakers; headphones and microphone not done |
+| Bluetooth, motion sensors, compass, back camera, 3G modem, GPU | not done |
 | Charging a battery | not done: this tablet runs without one |
 
 ## What is where
@@ -29,7 +30,8 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 - [`port/`](port): device tree, kernel patches, the code that runs before the kernel (`shim.S`), build script, tools.
   Patches 2 and 3 fix mistakes in mainline's S5PV210 code and may help on other devices with that chip; patch 8 fixes a
   warning in mainline's camera driver (FIMC). Patch 9 switches on the power of the chip's camera interface, which mainline doesn't.
-  Patch 10 lets the camera interface recover when a sensor refuses to start.
+  Patch 10 lets the camera interface recover when a sensor refuses to start. Patch 12 gives the sound chip (WM8994, revision D) the time it
+  needs when it is switched off and on.
 - [`dash/`](dash): the program on the screen, in Go. Draws straight to the framebuffer, no X and no browser. Reads a Grafana
   dashboard's panels; where each panel goes is fixed in `dash/pages.go`, so another dashboard needs its own layout there.
 - [`docs/port/IMPLEMENTATION_PLAN.md`](docs/port/IMPLEMENTATION_PLAN.md): **the reference**: flashing, the way back to stock,
@@ -69,6 +71,7 @@ port/fetch-ssh.sh                             # once
 docker run --rm alpine sh -c 'apk add -q dropbear >&2; dropbearkey -t ed25519 -f /k >&2; cat /k' > ~/firmware/p1-linux/ssh/host_ed25519
 port/build.sh                                 # makes out/p1-test.img, flashes nothing
 port/make-alpine.sh --erase-sd                # Alpine on the SD card in the tablet; erases that card
+port/sound-setup.sh                           # once: switches on the speakers
 dash/build.sh                                 # tests and builds in Docker
 dash/install.sh http://HOST:PORT/d/UID/name   # your Grafana; it must allow viewing without login
 ```
