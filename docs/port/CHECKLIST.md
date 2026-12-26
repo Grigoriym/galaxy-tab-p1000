@@ -10,7 +10,7 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | 16 | Real display driver | - | look at it |
 | 18 | Does it run for days | - | - |
 | 19 | ⛔ Sending the port upstream | - | decision |
-| 21 | Wall power instead of the lab supply | the converter | everything |
+| 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
 
@@ -39,7 +39,7 @@ only makes it start by itself after a power cut. If two cables on the wall bothe
 open onto the same 5 V. No 30-pin to USB-C adapter found for Samsung's plug (Apple's 30-pin is another one).
 **The dock plug stays removable, the bottom edge reachable**: the PC cable goes there for flashing, or when Wi-Fi is broken.
 
-- Converter chosen: Pololu S9V11MA (#2869), Eckstein PO2869, 12.84 EUR; two suggested, one as a spare. Ordered or not: ask the user.
+- Converter chosen: Pololu S9V11MA (#2869), Eckstein PO2869, 12.84 EUR; two suggested, one as a spare. Ordered (user, 2026-12-26), not here yet.
   2-16 V in, 2.5-9 V out, 11-turn trimmer, 1.5 A, 13 x 15 mm. Not #2868 (cuts off at low input). Second choice #5719. Dropped:
   TPS63020 boards (one seller gives 1.2 A at 4.2 V), 12 V in (a broken converter could put that on the battery wires).
 - Set it to 4.10 V without load: it may read up to 3 % high at light load, and 4.2 V is the limit. No protection against swapped + and -.
@@ -53,7 +53,6 @@ open onto the same 5 V. No 30-pin to USB-C adapter found for Samsung's plug (App
 In this order: 1. converter alone, set the voltage. 2. Lab supply (5 V) -> converter -> tablet, full load. 3. Charger instead of the lab
 supply. 4. Charger at the dock connector too: does it start the tablet as the PC does, and do converter and the tablet's own
 charging circuit get along? 5. Pull the plug and put it back. 6. Build it in, insulated.
-Useful before the converter is here: the fixed address (Backlog).
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; it starts by
 itself when the wall plug is pulled and put back.
 
@@ -62,7 +61,6 @@ itself when the wall plug is pulled and put back.
 Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it. The two-day run and the real
 display driver came up in the same talk; they are steps 18 and 16.
 
-- **Fixed address** for the tablet in the router (only the user can), now 192.168.0.75. The Wi-Fi tools use it (`tab-wifi` in `port/ssh_config`): if the router gives another one, they stop finding the tablet.
 - **Night mode**: dim or switch off the backlight at night, a touch wakes it.
 - **More in Settings** (step 22 made the page): night mode, Wi-Fi, restart, and a line with address, uptime and memory.
 - **More apps** on the home screen: the user may want some, none named yet.

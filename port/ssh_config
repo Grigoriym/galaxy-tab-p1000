@@ -1,5 +1,5 @@
 # ssh -F port/ssh_config tab        over the USB cable
-# ssh -F port/ssh_config tab-wifi   over Wi-Fi; the address is the router's choice, look there if it doesn't answer
+# ssh -F port/ssh_config tab-wifi   over Wi-Fi; the address is reserved in the router
 Host tab
 	HostName 172.16.42.1
 Host tab-wifi
@@ -11,3 +11,6 @@ Host tab tab-wifi
 	IdentitiesOnly yes
 	UserKnownHostsFile ~/firmware/p1-linux/ssh/known_hosts
 	ConnectTimeout 5
+	# Give up after 15 s if the tablet goes away in the middle
+	ServerAliveInterval 5
+	ServerAliveCountMax 3
