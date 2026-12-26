@@ -1,6 +1,6 @@
 #!/bin/bash
 # Puts out/dash (dash/build.sh) on the tablet and shows it, now and at every start, instead of the browser.
-# dash/install.sh [URL]   Needs Alpine running, Wi-Fi joined, SSH over the cable. Back to the browser: port/make-kiosk.sh
+# dash/install.sh [URL]   Which way up: /etc/dash-turn on the tablet (dash-start), left as it is. Needs Alpine running, Wi-Fi joined, SSH over the cable. Back to the browser: port/make-kiosk.sh
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd)
 URL=${1:-http://192.168.0.139:34897/d/desk/home}

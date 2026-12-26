@@ -4,62 +4,123 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"image/color"
 	"math"
+	"slices"
 	"testing"
 	"time"
 )
 
-func TestStripIsTheSameAsAnUnturnedCopy(t *testing.T) {
-	pics := make([][]uint32, 3)
-	for i := range pics {
-		p := NewPainter(W, bodyH)
-		for y := range bodyH {
-			for x := range W {
-				p.SetRGBA(x, y, color.RGBA{uint8(i + 1), uint8(x), uint8(x>>8 + y*4), 255})
-			}
-		}
-		pics[i] = make([]uint32, W*bodyH)
-		p.turned(pics[i])
+// spot is where a point of the picture belongs in the panel's memory
+func spot(x, y int) (int, int) {
+	switch turn {
+	case 90:
+		return y, panelH - 1 - x
+	case 180:
+		return x, y
+	case 270:
+		return panelW - 1 - y, x
 	}
-	const stride = W + 8
-	for _, pos := range []int{-5, 0, 1, 700, W, W + 333, 2 * W, 2*W + 9} {
-		fb := make([]uint32, stride*H)
-		copyStrip(fb, stride, pics, pos)
-		at := max(0, min(pos, 2*W))
-		for _, y := range []int{0, 1, 300, bodyH - 1} {
-			for x := range W {
-				s := at + x
-				want := uint32(s/W+1)<<16 | uint32(uint8(s%W))<<8 | uint32(uint8(s%W>>8+y*4))
-				if got := fb[(bodyH-1-y)*stride+W-1-x]; got != want {
-					t.Fatalf("pos %d, x %d y %d: %06x, want %06x", pos, x, y, got, want)
-				}
-			}
+	return panelW - 1 - x, panelH - 1 - y
+}
+
+func eachTurn(t *testing.T, f func(t *testing.T)) {
+	defer setTurn(0)
+	for _, d := range []int{0, 90, 180, 270} {
+		if err := setTurn(d); err != nil {
+			t.Fatal(err)
 		}
+		t.Run(fmt.Sprint(d), f)
 	}
 }
 
-func TestTouchIsTurned(t *testing.T) {
-	var b bytes.Buffer
-	ev := func(kind, code uint16, v int32) {
-		binary.Write(&b, binary.LittleEndian, struct {
-			S, U int32
-			K, C uint16
-			V    int32
-		}{0, 0, kind, code, v})
+func TestPictureLandsInItsPlace(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		at := func(page, x, y int) color.RGBA { return color.RGBA{uint8(page), uint8(x), uint8(x>>8 + y*4), 255} }
+		paint := func(page, h int) []uint32 {
+			p := NewPainter(W, h)
+			for y := range h {
+				for x := range W {
+					p.SetRGBA(x, y, at(page, x, y))
+				}
+			}
+			out := make([]uint32, W*h)
+			p.turned(out)
+			return out
+		}
+		pics := [][]uint32{paint(1, bodyH), paint(2, bodyH), paint(3, bodyH)}
+		head := paint(9, headH)
+		const stride = panelW + 8
+		for _, pos := range []int{-5, 0, 1, 500, W, W + 333, 2 * W, 2*W + 9} {
+			fb := make([]uint32, stride*panelH)
+			copyHeader(fb, stride, head)
+			copyStrip(fb, stride, pics, pos)
+			from := max(0, min(pos, 2*W))
+			for y := range H {
+				for x := range W {
+					c := at(9, x, y)
+					if y >= headH {
+						c = at((from+x)/W+1, (from+x)%W, y-headH)
+					}
+					want := uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)
+					fx, fy := spot(x, y)
+					if got := fb[fy*stride+fx]; got != want {
+						t.Fatalf("pos %d, x %d y %d: %06x, want %06x", pos, x, y, got, want)
+					}
+				}
+			}
+		}
+	})
+}
+
+func TestTouchFollowsThePicture(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		var b bytes.Buffer
+		ev := func(kind, code uint16, v int) {
+			binary.Write(&b, binary.LittleEndian, struct {
+				S, U int32
+				K, C uint16
+				V    int32
+			}{0, 0, kind, code, int32(v)})
+		}
+		highest := panelW - 1
+		if !alongMemory {
+			highest = panelH - 1
+		}
+		ev(1, 0x14a, 1)
+		for _, x := range []int{0, 100, W - 1} {
+			fx, fy := spot(x, H/2)
+			ev(3, 0, fx)
+			ev(3, 1, fy)
+			ev(0, 0, 0)
+		}
+		ev(1, 0x14a, 0)
+		ev(0, 0, 0)
+		out := make(chan Touch, 9)
+		decodeTouch(&b, highest, out)
+		for _, want := range []Touch{{true, 0}, {true, 100}, {true, W - 1}, {false, W - 1}} {
+			if got := <-out; got != want {
+				t.Errorf("%v, want %v", got, want)
+			}
+		}
+	})
+}
+
+func TestWideAndTallShowTheSamePanels(t *testing.T) {
+	if len(wide) != len(tall) {
+		t.Fatal("not the same number of pages")
 	}
-	ev(1, 0x14a, 1)
-	ev(3, 0, 1023)
-	ev(0, 0, 0)
-	ev(3, 0, 0)
-	ev(0, 0, 0)
-	ev(1, 0x14a, 0)
-	ev(0, 0, 0)
-	out := make(chan Touch, 9)
-	decodeTouch(&b, 1023, out)
-	for _, want := range []Touch{{true, 0}, {true, 1023}, {false, 1023}} {
-		if got := <-out; got != want {
-			t.Errorf("%v, want %v", got, want)
+	for i := range wide {
+		names := func(p page) (out []string) {
+			for _, pl := range p.panels {
+				out = append(out, pl.panel)
+			}
+			slices.Sort(out)
+			return
+		}
+		if wide[i].title != tall[i].title || !slices.Equal(names(wide[i]), names(tall[i])) {
+			t.Errorf("page %d: %v, %v", i, wide[i], tall[i])
 		}
 	}
 }

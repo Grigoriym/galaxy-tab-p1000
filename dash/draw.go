@@ -190,11 +190,3 @@ func (p *Painter) area(r image.Rectangle, pts []Pt, c color.RGBA) {
 	p.fill(r, c)
 }
 
-// turned writes the picture the way the panel needs it: upside down (it is mounted so), BGRX
-func (p *Painter) turned(dst []uint32) {
-	n := len(dst)
-	for i := range n {
-		s := p.Pix[i*4 : i*4+4 : i*4+4]
-		dst[n-1-i] = uint32(s[0])<<16 | uint32(s[1])<<8 | uint32(s[2])
-	}
-}

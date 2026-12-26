@@ -10,23 +10,20 @@ import (
 	"time"
 )
 
-const (
-	W, H   = 1024, 600
-	headH  = 44
-	bodyH  = H - headH
-	margin = 8
-)
+const margin = 8
 
 type place struct {
 	panel      string // "type/title" on the dashboard
 	x, y, w, h int    // in cells of the page's grid
 }
 
-// Where each panel goes. A page is 12 columns x 12 rows, swiped sideways.
-var pages = []struct {
+type page struct {
 	title  string
 	panels []place
-}{
+}
+
+// Where each panel goes. Pages are swiped sideways; wide ones have 12 columns x 12 rows, tall ones 12 x 20.
+var wide = []page{
 	{"Now", []place{
 		{"stat/Temperature", 0, 0, 4, 4}, {"stat/Humidity", 4, 0, 4, 4}, {"stat/CO2", 8, 0, 4, 4},
 		{"stat/Outdoor", 0, 4, 3, 2}, {"stat/AQI", 3, 4, 3, 2}, {"stat/Pressure", 6, 4, 3, 2}, {"stat/Pressure 3h", 9, 4, 3, 2},
@@ -44,19 +41,34 @@ var pages = []struct {
 		{"timeseries/WiFi", 0, 4, 6, 8}, {"timeseries/Free heap", 6, 4, 6, 8},
 	}},
 }
+var tall = []page{
+	{"Now", []place{
+		{"stat/Temperature", 0, 0, 12, 4}, {"stat/Humidity", 0, 4, 12, 4}, {"stat/CO2", 0, 8, 12, 4},
+		{"stat/Outdoor", 0, 12, 6, 2}, {"stat/AQI", 6, 12, 6, 2}, {"stat/Pressure", 0, 14, 6, 2}, {"stat/Pressure 3h", 6, 14, 6, 2},
+		{"timeseries/CO2", 0, 16, 12, 4},
+	}},
+	{"Rooms", []place{{"timeseries/Temperature", 0, 0, 12, 10}, {"timeseries/Humidity", 0, 10, 12, 10}}},
+	{"Outside", []place{
+		{"timeseries/Pressure", 0, 0, 12, 5}, {"timeseries/Air quality (European AQI)", 0, 5, 12, 5},
+		{"timeseries/Outdoor wind and UV", 0, 10, 12, 5}, {"timeseries/Pollen (grains/m³)", 0, 15, 12, 5},
+	}},
+	{"Devices", []place{
+		{"stat/Desk display", 0, 0, 6, 2}, {"stat/Uptime Desk display", 6, 0, 6, 2},
+		{"stat/Flip clock", 0, 2, 6, 2}, {"stat/Uptime Flip clock", 6, 2, 6, 2},
+		{"stat/WiFi Desk display", 0, 4, 6, 2}, {"stat/WiFi Flip clock", 6, 4, 6, 2},
+		{"timeseries/WiFi", 0, 6, 12, 7}, {"timeseries/Free heap", 0, 13, 12, 7},
+	}},
+}
 
 func (pl place) rect() image.Rectangle {
-	cell := func(i, size int) int { return margin/2 + i*(size-margin)/12 }
-	return image.Rect(cell(pl.x, W), cell(pl.y, bodyH), cell(pl.x+pl.w, W), cell(pl.y+pl.h, bodyH)).Inset(margin / 2)
+	cell := func(i, size, n int) int { return margin/2 + i*(size-margin)/n }
+	return image.Rect(cell(pl.x, W, 12), cell(pl.y, bodyH, rows), cell(pl.x+pl.w, W, 12), cell(pl.y+pl.h, bodyH, rows)).Inset(margin / 2)
 }
 
 // unplaced: panels of the dashboard that no page shows
 func unplaced(d *Data) (out []string) {
 	for name := range d.Panels {
-		if !slices.ContainsFunc(pages, func(p struct {
-			title  string
-			panels []place
-		}) bool {
+		if !slices.ContainsFunc(pages, func(p page) bool {
 			return slices.ContainsFunc(p.panels, func(pl place) bool { return pl.panel == name })
 		}) {
 			out = append(out, name)
@@ -122,7 +134,7 @@ func drawRooms(p *Painter, r image.Rectangle, panel *Panel, d *Data) {
 
 // drawTile: one value, its line over the time range to the right
 func drawTile(p *Painter, r image.Rectangle, panel *Panel, d *Data) {
-	p.text(r.Min.X+14, r.Min.Y+24, -1, 17, dim, panel.Title)
+	tw := p.text(r.Min.X+14, r.Min.Y+24, -1, 17, dim, panel.Title)
 	if len(panel.Series) == 0 {
 		p.text(r.Min.X+14, r.Min.Y+58, -1, -32, dim, "–")
 		return
@@ -141,8 +153,12 @@ func drawTile(p *Painter, r image.Rectangle, panel *Panel, d *Data) {
 	}
 	if panel.Options.GraphMode == "area" && panel.FieldConfig.Defaults.Unit != "dtdurations" {
 		left := max(r.Min.X+14+nw+12, r.Min.X+r.Dx()*45/100)
+		top := r.Min.Y + 14
+		if left < r.Min.X+14+tw+8 { // a long title: start below it
+			top += 18
+		}
 		if r.Max.X-10-left > 40 {
-			sparkline(p, image.Rect(left, r.Min.Y+14, r.Max.X-10, r.Max.Y-10), s, d, c)
+			sparkline(p, image.Rect(left, top, r.Max.X-10, r.Max.Y-10), s, d, c)
 		}
 	}
 }
@@ -385,13 +401,17 @@ func drawHeader(p *Painter, h Header) {
 		w := p.text(14, 33, -1, -30, bright, h.Now.Format("15:04"))
 		p.text(14+w+14, 32, -1, 18, dim, h.Now.Format("Monday, 2 January"))
 	}
-	p.text(W/2, 21, 0, 17, bright, pages[h.Page].title)
+	middle := 0
+	if W < H { // no room between date and status: a line of its own
+		middle = 38
+	}
+	p.text(W/2, middle+21, 0, 17, bright, pages[h.Page].title)
 	for i := range pages {
 		c := gridColor
 		if i == h.Page {
 			c = bright
 		}
-		p.circle(float64(W/2-(len(pages)-1)*9+i*18), 34, 4, c)
+		p.circle(float64(W/2-(len(pages)-1)*9+i*18), float64(middle+34), 4, c)
 	}
 	c := dim
 	if h.Bad {

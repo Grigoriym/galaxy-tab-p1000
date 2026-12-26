@@ -23,7 +23,7 @@ Verify: the panel is off, then on again with the same picture; the same after a 
 
 ## 18. Does it run for days
 
-`dash` was tested for minutes, with one outage of 3.5 minutes made by a blocked route. Runs since 2026-12-26 17:12 (check `uptime`: a restart begins the count again). Look at its memory (42 MB after 19 minutes, `VmRSS` in `/proc/$(pidof dash)/status`), at `/tmp/dash.log`, and at what happens when Wi-Fi itself goes away.
+`dash` was tested for minutes, with one outage of 3.5 minutes made by a blocked route. Tablet runs since 2026-12-26 17:12, `dash` since 17:46 (tall layout; check `uptime` and the first line of the log: a restart begins the count again). Look at its memory (42 MB after 19 minutes, `VmRSS` in `/proc/$(pidof dash)/status`), at `/tmp/dash.log`, and at what happens when Wi-Fi itself goes away.
 Verify: after two days the page is current and free memory isn't shrinking.
 
 ## 19. ⛔ Sending the port upstream
@@ -51,7 +51,18 @@ open onto the same 5 V. No 30-pin to USB-C adapter found for Samsung's plug (App
 In this order: 1. converter alone, set the voltage. 2. Lab supply (5 V) -> converter -> tablet, full load. 3. Charger instead of the lab
 supply. 4. Charger at the dock connector too: does it start the tablet as the PC does, and do converter and the tablet's own
 charging circuit get along? 5. Pull the plug and put it back. 6. Build it in, insulated.
-Can be done before the converter is here (offered, not decided): `dash/install.sh` and `port/tabsh --kexec` over Wi-Fi, only USB so far;
-a fixed address for the tablet in the router (user), now 192.168.0.75.
+Useful before the converter is here: updating over Wi-Fi and the fixed address (Backlog).
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; it starts by
 itself when the wall plug is pulled and put back.
+
+## Backlog
+
+Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it. The two-day run and the real
+display driver came up in the same talk; they are steps 18 and 16.
+
+- **Update over Wi-Fi**: `dash/install.sh` and `port/tabsh --kexec` work only over USB so far. Wanted before the tablet goes on the wall.
+- **Fixed address** for the tablet in the router (only the user can), now 192.168.0.75.
+- **Night mode**: dim or switch off the backlight at night, a touch wakes it.
+- **A home screen** (the user's wish): the dashboard as one app, settings as another, room for more later. Open question: our own
+  full-screen launcher in `dash/`'s way (no X), or a ready-made Linux desktop. Settings that make sense: brightness, night mode,
+  Wi-Fi, which way up (`/etc/dash-turn`), restart, and a line with address, uptime and memory.

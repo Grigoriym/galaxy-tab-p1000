@@ -25,8 +25,12 @@ import (
 
 func main() {
 	address := flag.String("url", "http://192.168.0.139:34897/d/desk/home", "the dashboard's page in Grafana")
+	degrees := flag.Int("turn", 0, "turn the picture clockwise: 0, 90, 180 or 270 degrees. 0 is wide, dock connector on the right; 270 tall, dock connector down")
 	dir := flag.String("png", "", "write the pages into this folder and stop")
 	flag.Parse()
+	if err := setTurn(*degrees); err != nil {
+		log.Fatal(err)
+	}
 	u, err := url.Parse(*address)
 	if err != nil {
 		log.Fatal(err)
@@ -122,9 +126,7 @@ func run(g *Grafana) {
 	header := func(h Header) {
 		drawHeader(head, h)
 		head.turned(turned)
-		for y := range headH {
-			copy(fb[(bodyH+y)*stride:(bodyH+y)*stride+W], turned[y*W:y*W+W])
-		}
+		copyHeader(fb, stride, turned)
 		shown = h
 	}
 	clear(fb)
@@ -159,7 +161,7 @@ func run(g *Grafana) {
 		}
 	}
 	refreshHeader := func() {
-		h := Header{Now: now().Truncate(time.Minute), Page: int(math.Round(pos / W)), Status: span}
+		h := Header{Now: now().Truncate(time.Minute), Page: int(math.Round(pos / float64(W))), Status: span}
 		if pics == nil {
 			h.Status = "Waiting for Grafana"
 		} else if now().Sub(good) > 150*time.Second {
@@ -169,6 +171,7 @@ func run(g *Grafana) {
 			header(h)
 		}
 	}
+	w := float64(W)
 	const slideTime = 220 * time.Millisecond
 	tick := time.NewTicker(time.Second)
 	refreshHeader()
@@ -213,14 +216,14 @@ func run(g *Grafana) {
 				if at.Sub(lastTouch) > 100*time.Millisecond {
 					speed = 0
 				}
-				page := math.Round(fromPos / W)
-				if moved := pos - fromPos; moved > W/3 || moved > 20 && speed > 300 {
+				page := math.Round(fromPos / w)
+				if moved := pos - fromPos; moved > w/3 || moved > 20 && speed > 300 {
 					page++
-				} else if moved < -W/3 || moved < -20 && speed < -300 {
+				} else if moved < -w/3 || moved < -20 && speed < -300 {
 					page--
 				}
 				page = max(0, min(page, float64(len(pages)-1)))
-				slideFrom, slideTo, slideAt, sliding = pos, page*W, at, true
+				slideFrom, slideTo, slideAt, sliding = pos, page*w, at, true
 			}
 			moving.Store(down || sliding)
 		case <-frame:

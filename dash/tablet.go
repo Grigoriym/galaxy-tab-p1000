@@ -28,8 +28,8 @@ func openScreen() (fb []uint32, stride int, err error) {
 		}
 		fmt.Sscan(strings.ReplaceAll(string(b), ",", " "), v...)
 	}
-	if w != W || h != H || bits != 32 {
-		return nil, 0, fmt.Errorf("the screen is %dx%d with %d bits, not %dx%d with 32", w, h, bits, W, H)
+	if w != panelW || h != panelH || bits != 32 {
+		return nil, 0, fmt.Errorf("the screen is %dx%d with %d bits, not %dx%d with 32", w, h, bits, panelW, panelH)
 	}
 	f, err := os.OpenFile("/dev/fb0", os.O_RDWR, 0)
 	if err != nil {
@@ -73,7 +73,7 @@ type Touch struct {
 	X    int
 }
 
-// readTouch reports the finger's place across the screen, for the eye: the panel is mounted upside down
+// readTouch reports the finger's place across the picture, for the eye
 func readTouch(out chan<- Touch) error {
 	names, _ := filepath.Glob("/sys/class/input/event*/device/name")
 	for _, n := range names {
@@ -85,7 +85,8 @@ func readTouch(out chan<- Touch) error {
 			return err
 		}
 		var abs [6]int32
-		if err := ioctl(f, 0x80184540, uintptr(unsafe.Pointer(&abs))); err != nil || abs[2] <= 0 { // EVIOCGABS(ABS_X)
+		axis, _ := touchAxis()
+		if err := ioctl(f, 0x80184540+uintptr(axis), uintptr(unsafe.Pointer(&abs))); err != nil || abs[2] <= 0 { // EVIOCGABS
 			return fmt.Errorf("touch range %d: %v", abs[2], err)
 		}
 		return decodeTouch(f, int(abs[2]), out)
@@ -94,7 +95,8 @@ func readTouch(out chan<- Touch) error {
 }
 
 func decodeTouch(f io.Reader, highest int, out chan<- Touch) error {
-	const evSyn, evKey, evAbs, btnTouch, absX, synReport = 0, 1, 3, 0x14a, 0, 0
+	const evSyn, evKey, evAbs, btnTouch, synReport = 0, 1, 3, 0x14a, 0
+	axis, mirrored := touchAxis()
 	var t Touch
 	b := make([]byte, 16*64)
 	for {
@@ -108,8 +110,11 @@ func decodeTouch(f io.Reader, highest int, out chan<- Touch) error {
 			switch {
 			case kind == evKey && code == btnTouch:
 				t.Down = v != 0
-			case kind == evAbs && code == absX:
-				t.X = (highest - v) * W / (highest + 1)
+			case kind == evAbs && code == axis:
+				if mirrored {
+					v = highest - v
+				}
+				t.X = v * W / (highest + 1)
 			case kind == evSyn && code == synReport:
 				out <- t
 			}

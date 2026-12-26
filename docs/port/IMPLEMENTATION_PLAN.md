@@ -93,7 +93,10 @@ stores them on the SD card; from then on it joins at every start. `wpa_supplican
 tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads the touchscreen itself. Four pages, swiped sideways.
 - It asks Grafana, without login, for the dashboard (`/api/dashboards/uid/desk`) and sends all its queries in one request
   (`/api/ds/query`) every minute. It fills in `${room:json}` itself: Grafana's server doesn't, only its page does.
-- A new or renamed panel needs a place in `pages` in `dash/pages.go`. Until then the log names it, or its card says "not on the dashboard".
+- Which way up: `/etc/dash-turn` on the tablet, 0, 90, 180 or 270, then `pkill -x dash`. 270 is tall with the dock connector
+  down (in use since 2026-12-26, the user confirmed it), 0 is wide with it on the right. Without the file: 0.
+  Tall pages have their own layout. On the PC: `dash-pc -turn 270 -png DIR`.
+- A new or renamed panel needs a place in both `wide` and `tall` in `dash/pages.go`. Until then the log names it, or its card says "not on the dashboard".
 - See the pages without the tablet: `dash/out/dash-pc -png DIR`, which also prints the values.
 - Log `/tmp/dash.log`, the one before `/tmp/dash.log.1`; address `/etc/dash-url`. Restart it: `pkill -x dash`.
 - Clock and time axis use Grafana's time, so it doesn't wait for `ntpd`. `dash-start` still stores the time in the PMIC's clock.
