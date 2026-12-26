@@ -22,12 +22,18 @@ drivers and the dock pins: [../port-map.md](../port-map.md).
 5. With our kernel, no adb: `port/tabsh 'uname -a'` (USB 0525:a4aa, build #9: a4a7). `/dev/ttyACM0` on this PC is
    another device, `tabsh` finds the right port by itself.
 
-## Download mode with the buttons: use the mouse's hub
-Off (hold Power ~10 s), then Vol Down + Power, cable in the **Genesys USB 2 hub
-(usb 7-1, where the mouse is)**: the PC sees 04e8:6601 (every time, 6 of 6, 2026-12-26).
-On the Realtek hub (usb 3-1, with the keyboard) it never did. Probable reason,
-not proven: Sbl.bin ignores USB if the FSA9480 reports a wall charger, and that
-hub offers charging. So the way back to stock works without Android.
+## Download mode with the buttons: use a port that doesn't offer charging
+Off (hold Power ~10 s), then Vol Down + Power: the PC sees 04e8:6601. It depends on the hub (2026-12-26):
+
+| Hub | Tablet detects (FSA9480 dev1) | Download mode |
+|---|---|---|
+| Genesys USB 2, usb 7-1, where the mouse is | 0x04, normal port | every time, 6 of 6 |
+| Genesys, usb 3-2 (05e3:0610), with a USB-C adapter | 0x04 | works, flashed #29 there |
+| Realtek, usb 3-1, with the keyboard | 0x20, port that offers charging | never |
+
+So Sbl.bin most likely takes a charging port for a wall charger and ignores USB (the detection is measured, that part isn't).
+**Check any other port first**, with Linux running and the cable in it: `ssh -F port/ssh_config tab-wifi 'p1regs i2c 4 25 a 1'`, 04 is good.
+The way back to stock works without Android.
 
 Flash ours:
 `~/firmware/heimdall-src/new/build/bin/heimdall flash --KERNEL ~/firmware/p1-linux/out/p1-test.img`
@@ -54,10 +60,9 @@ working Wi-Fi can't be reached that way: power off and on, or the cable.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
-Flashed now: build #28 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build28-step14.img`
-(`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
-Newest: build #29 with the real display driver, `~/firmware/p1-linux/out/p1-build29-step16.img`. **Not flashed**, so not seen from a real
-cold start, only by kexec. From #29 on, don't kexec an image older than #29: the display clock is off then, and the old `shim.S` writes to
+Flashed now: build #29 (2026-12-26, the real display driver), a copy is `~/firmware/p1-linux/out/p1-build29-step16.img`; the one before is
+`p1-build28-step14.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
+From #29 on, don't kexec an image older than #29: the display clock is off then, and the old `shim.S` writes to
 the display controller without switching it on (would probably hang, not tried).
 
 `port/tabsh --put FILE DEST` copies a file to the tablet (3 MB in 0.9 s, checked by sha256). To run something
@@ -163,7 +168,7 @@ look for that line in `dmesg` first.
 
 **Screen** (since build #29): Exynos DRM with our panel driver, `port/0004-*.patch` (CMC623, LVDS, panel, backlight in one) and
 `port/0005-*.patch` (the bootloader sends the picture through the processor's image enhancer, mDNIe; the driver takes the direct path).
-`/dev/fb0` is as before (1024x600 BGRX, 4096 bytes a line). #28 still has the bootloader's picture.
+`/dev/fb0` is as before (1024x600 BGRX, 4096 bytes a line).
 - Panel off: `echo 4 > /sys/class/graphics/fb0/blank`, on: `echo 0 > ...`, back after ~0.3 s with the same picture. Programs can go on drawing.
   Saves ~0.35 A on top of the backlight's ~0.3 A at 80 (differences, USB cable in).
 - While it is off the display controller has no clock: don't read its registers (`p1regs mem f8000000`), that probably hangs (not tried).

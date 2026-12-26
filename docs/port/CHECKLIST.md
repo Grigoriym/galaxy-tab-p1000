@@ -46,7 +46,7 @@ itself when the wall plug is pulled and put back.
 
 Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it.
 
-- **Night mode**: dim or switch off the backlight at night, a touch wakes it. The whole panel can go off too since step 16 (needs #29).
+- **Night mode**: dim or switch off the backlight at night, a touch wakes it. The whole panel can go off too since step 16.
 - **More in Settings** (step 22 made the page): night mode, Wi-Fi, restart. Uptime and memory are on the System screen since step 24.
 - **More apps** on the home screen: the user may want some, none named yet besides System (step 24) and Touch (step 25).
 - **Light behind the keys** below the screen (gpd0-0, not described yet): Home and Back work but can't be seen in the dark.
