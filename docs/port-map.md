@@ -28,7 +28,7 @@
 | Wi-Fi/BT | BCM4329 (SDIO) | yes (`brcmfmac`), needs firmware + NVRAM file |
 | Storage | OneNAND (`s5pc110-onenand`) + eMMC (moviNAND, sdhci) | yes |
 | Display controller | FIMD | yes (Exynos DRM) |
-| **Display path** | FIMD → **CMC623** (Samsung image processor, I2C) → **LVDS** → **LMS700JF** 7" 1024x600 panel, backlight PWM through the CMC623 | **no** (`cmc623`, `lms700` not in mainline). Brightness and backlight off: our `port/0004-*.patch`. The rest is not needed for a picture: the bootloader leaves the panel and backlight on, and a simple framebuffer on FIMD window 0 works (seen 2026-12-25, `port/shim.S`). Needed for switching the panel off and real DRM. Downstream: `drivers/video/samsung/{tune_cmc623.c,s3cfb_lvds.c,s3cfb_lms700jf.c}`, `drivers/video/backlight/cmc623_pwm_bl.c` |
+| **Display path** | FIMD → **CMC623** (Samsung image processor, I2C) → **LVDS** → **LMS700JF** 7" 1024x600 panel, backlight PWM through the CMC623 | **no** (`cmc623`, `lms700` not in mainline). Ours: `port/0004-*.patch` (panel driver with backlight) and `port/0005-*.patch` (FIMD past the mDNIe), working since 2026-12-26. Downstream: `drivers/video/samsung/{tune_cmc623.c,s3cfb_lvds.c,s3cfb_lms700jf.c}`, `drivers/video/backlight/cmc623_pwm_bl.c` |
 | Sensors | BMA020 accel, L3G4200D gyro, AK8973 compass, BH1721 light | mostly yes; later |
 | Cameras, 3G modem (DPRAM), HDMI/MHL (SII9234), CMC623 tuning | | skip |
 

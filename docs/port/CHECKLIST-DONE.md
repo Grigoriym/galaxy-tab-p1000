@@ -184,3 +184,15 @@ Note: the kernel's first line names who built it on which computer, so `user@hos
 The user then drew with a finger: "seems fine".
 Not tried: wide on the tablet (only the tests and pictures on the PC).
 Next: step 16, or 21 when the converter is here.
+
+## 16. ✅ Real display driver (2026-12-26)
+Linux sets up and switches the panel itself: Exynos DRM plus our panel driver (`port/0004-*.patch`, replaces the backlight-only one) and a fix
+for the picture's path (`port/0005-*.patch`). Nothing flashed. How to use it: plan, Screen.
+Verified on build #29, started by kexec from #28 and then from itself (copy: `~/firmware/p1-linux/out/p1-build29-step16.img`). Off: panel supply,
+image chip and display clock all off, ~0.35 A less than with only the backlight off. On after ~0.3 s, the chip's registers (both banks) the same as
+the bootloader's, also after the second kexec. The user saw the usual dashboard, then the screen go dark and come back with it.
+Note: first try worked, because the live registers were read first: they gave timing, clock and chip settings, and showed what the board file
+doesn't, that the bootloader sends the picture through the mDNIe. `simple-framebuffer` had to go: the Exynos driver doesn't take over from it, and the
+new screen would have become `/dev/fb1`. `shim.S` now switches the display clock on, a kernel that shut down cleanly leaves it off.
+Not tried: a real cold start (needs a flash, the user hasn't decided), an image older than #29 by kexec from #29.
+Next: step 21 when the converter is here. 19 waits for the user's decision; the rest is in the backlog.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-/* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, inherited screen, USB, storage, touch, buttons, Wi-Fi, backlight. */
+/* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, screen, USB, storage, touch, buttons, Wi-Fi, backlight. */
 /dts-v1/;
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
@@ -19,21 +19,8 @@
 	};
 
 	chosen {
-		#address-cells = <1>;
-		#size-cells = <1>;
-		ranges;
 		stdout-path = &uart2;
 		bootargs = "earlycon=p1fb,0x5f000000 console=ttySAC2,115200n8 console=tty0 ignore_loglevel keep_bootcon clk_ignore_unused pd_ignore_unused consoleblank=0 fbcon=rotate:2 rdinit=/init g_cdc.dev_addr=02:50:31:00:00:01 g_cdc.host_addr=02:50:31:00:00:02";
-
-		/* Set up by shim.S on top of the bootloader's display init */
-		framebuffer@5f000000 {
-			compatible = "simple-framebuffer";
-			reg = <0x5f000000 0x258000>;
-			width = <1024>;
-			height = <600>;
-			stride = <4096>;
-			format = "x8r8g8b8";
-		};
 	};
 
 	/* From the stock kernel's boot log: 80MB 256MB 256MB */
@@ -49,6 +36,7 @@
 		#size-cells = <1>;
 		ranges;
 
+		/* Painted by shim.S, then the early console, until the display driver starts */
 		framebuffer@5f000000 {
 			reg = <0x5f000000 0x300000>;
 			no-map;
@@ -62,6 +50,12 @@
 			console-size = <0x80000>;
 			record-size = <0x20000>;
 		};
+	};
+
+	/* DISPLAY_CONTROL: where the display controller's picture goes. In the clock controller's range */
+	display_path: syscon@e0107000 {
+		compatible = "samsung,s5pv210-display-path", "syscon";
+		reg = <0xe0107000 0x1000>;
 	};
 
 	poweroff: syscon-poweroff {
@@ -254,12 +248,10 @@
 					regulator-max-microvolt = <3400000>;
 				};
 
-				/* The panel: no display driver holds it, so it must stay on */
 				ldo17_reg: LDO17 {
 					regulator-name = "LVDS_VDD3.3V";
 					regulator-min-microvolt = <3300000>;
 					regulator-max-microvolt = <3300000>;
-					regulator-always-on;
 				};
 
 				/* s5pv210-cpufreq finds these two by name, and never enables them */
@@ -333,7 +325,10 @@
 		};
 	};
 
-	/* Image processor between the display controller and the panel; makes the backlight PWM */
+	/*
+	 * Image processor between the display controller and the panel; makes the
+	 * backlight PWM. The panel has no bus of its own, so it is described here.
+	 */
 	i2c_cmc: i2c-13 {
 		compatible = "i2c-gpio";
 		sda-gpios = <&mp04 5 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
@@ -344,9 +339,41 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&cmc_i2c_pins>;
 
-		backlight@38 {
-			compatible = "samsung,cmc623";
+		panel@38 {
+			compatible = "samsung,p1-cmc623-panel";
 			reg = <0x38>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&panel_pins>;
+			vcc-supply = <&ldo17_reg>;
+			enable-gpios = <&gpc1 1 GPIO_ACTIVE_HIGH>;
+			sleep-gpios = <&gpc1 0 GPIO_ACTIVE_LOW>;
+			reset-gpios = <&gpc1 2 GPIO_ACTIVE_LOW>;
+			failsafe-gpios = <&gpc1 3 GPIO_ACTIVE_LOW>;
+			bypass-gpios = <&gpc1 4 GPIO_ACTIVE_LOW>;
+			panel-enable-gpios = <&gpj2 6 GPIO_ACTIVE_HIGH>;
+			lvds-shutdown-gpios = <&mp05 4 GPIO_ACTIVE_LOW>;
+
+			port {
+				panel_ep: endpoint {
+					remote-endpoint = <&fimd_ep>;
+				};
+			};
+		};
+	};
+};
+
+&fimd {
+	pinctrl-names = "default";
+	pinctrl-0 = <&lcd_fast_pins &lcd_pins>;
+	samsung,sysreg = <&display_path>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	port@3 {
+		reg = <3>;
+		fimd_ep: endpoint {
+			remote-endpoint = <&panel_ep>;
 		};
 	};
 };
@@ -460,6 +487,32 @@
 		samsung,pins = "mp04-5", "mp04-6";
 		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
 		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	panel_pins: panel-pins {
+		samsung,pins = "gpc1-0", "gpc1-1", "gpc1-2", "gpc1-3", "gpc1-4", "gpj2-6", "mp05-4";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	/* Drive strengths of Samsung's kernel: syncs and data enable strongest */
+	lcd_fast_pins: lcd-fast-pins {
+		samsung,pins = "gpf0-0", "gpf0-1", "gpf0-2";
+		samsung,pin-function = <S5PV210_PIN_FUNC_2>;
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV4>;
+	};
+
+	lcd_pins: lcd-pins {
+		samsung,pins = "gpf0-3", "gpf0-4", "gpf0-5", "gpf0-6", "gpf0-7",
+			       "gpf1-0", "gpf1-1", "gpf1-2", "gpf1-3",
+			       "gpf1-4", "gpf1-5", "gpf1-6", "gpf1-7",
+			       "gpf2-0", "gpf2-1", "gpf2-2", "gpf2-3",
+			       "gpf2-4", "gpf2-5", "gpf2-6", "gpf2-7",
+			       "gpf3-0", "gpf3-1", "gpf3-2", "gpf3-3";
+		samsung,pin-function = <S5PV210_PIN_FUNC_2>;
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV3>;
 	};
 
 	musb_irq: musb-irq-pins {

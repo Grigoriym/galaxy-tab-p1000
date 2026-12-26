@@ -1,0 +1,65 @@
+drm/exynos: fimd: S5PV210: send the picture past the mDNIe
+
+diff -urN a/drivers/gpu/drm/exynos/exynos_drm_fimd.c b/drivers/gpu/drm/exynos/exynos_drm_fimd.c
+--- a/drivers/gpu/drm/exynos/exynos_drm_fimd.c	2026-12-26 20:57:48.196621867 +0100
++++ b/drivers/gpu/drm/exynos/exynos_drm_fimd.c	2026-12-26 20:57:48.197679050 +0100
+@@ -111,6 +111,7 @@
+ 	unsigned int has_hw_trigger:1;
+ 	unsigned int has_trigger_per_te:1;
+ 	unsigned int has_bgr_support:1;
++	unsigned int has_mdnie_path:1;
+ };
+ 
+ static struct fimd_driver_data s3c64xx_fimd_driver_data = {
+@@ -121,8 +122,10 @@
+ 
+ static struct fimd_driver_data s5pv210_fimd_driver_data = {
+ 	.timing_base = 0x0,
++	.lcdblk_offset = 0x8,
+ 	.has_shadowcon = 1,
+ 	.has_clksel = 1,
++	.has_mdnie_path = 1,
+ };
+ 
+ static struct fimd_driver_data exynos3_fimd_driver_data = {
+@@ -545,7 +548,8 @@
+ 		writel(ctx->vidout_con, timing_base + VIDOUT_CON);
+ 
+ 	/* set bypass selection */
+-	if (ctx->sysreg && regmap_update_bits(ctx->sysreg,
++	if (ctx->sysreg && !driver_data->has_mdnie_path &&
++	    regmap_update_bits(ctx->sysreg,
+ 				driver_data->lcdblk_offset,
+ 				0x1 << driver_data->lcdblk_bypass_shift,
+ 				0x1 << driver_data->lcdblk_bypass_shift)) {
+@@ -937,6 +941,22 @@
+ 		fimd_enable_shadow_channel_path(ctx, win, false);
+ }
+ 
++/*
++ * S5PV210: the picture can take a detour through the mDNIe image enhancer and
++ * a second display controller (IELCD). Some bootloaders leave it that way.
++ * Send it straight to the pins.
++ */
++static void fimd_bypass_mdnie(struct fimd_context *ctx)
++{
++	if (!ctx->driver_data->has_mdnie_path || !ctx->sysreg)
++		return;
++
++	writel(0, ctx->regs + VIDCON0);
++	writel(DP_MIE_CLK_DISABLE, ctx->regs + DP_MIE_CLKCON);
++	if (regmap_update_bits(ctx->sysreg, ctx->driver_data->lcdblk_offset, 0x3, 0x2))
++		DRM_DEV_ERROR(ctx->dev, "Failed to select the display path.\n");
++}
++
+ static void fimd_atomic_enable(struct exynos_drm_crtc *crtc)
+ {
+ 	struct fimd_context *ctx = crtc->ctx;
+@@ -955,6 +975,7 @@
+ 	if (test_and_clear_bit(0, &ctx->irq_flags))
+ 		fimd_enable_vblank(ctx->crtc);
+ 
++	fimd_bypass_mdnie(ctx);
+ 	fimd_commit(ctx->crtc);
+ }
+ 

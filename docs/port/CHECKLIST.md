@@ -1,24 +1,16 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 20 / 23 (17 and 18 dropped) · **Current step:** 16 (21 waits for the converter)
+**Progress:** 21 / 23 (17 and 18 dropped) · **Current step:** 21, waits for the converter
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
 
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
-| 16 | Real display driver | - | look at it |
 | 19 | ⛔ Sending the port upstream | - | decision |
 | 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
-
-## 16. Real display driver
-
-Split off from step 14. Today Linux draws into the picture the bootloader set up (`simple-framebuffer`), and only the
-backlight can be switched. A real driver (FIMD through Exynos DRM, CMC623, LVDS, LMS700JF panel) could switch the
-panel itself off and on and set the display up without the bootloader. Not needed for a picture, brightness or a dark screen.
-Verify: the panel is off, then on again with the same picture; the same after a kexec.
 
 ## 19. ⛔ Sending the port upstream
 
@@ -52,10 +44,9 @@ itself when the wall plug is pulled and put back.
 
 ## Backlog
 
-Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it. The real display driver
-came up in the same talk, it is step 16.
+Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it.
 
-- **Night mode**: dim or switch off the backlight at night, a touch wakes it.
+- **Night mode**: dim or switch off the backlight at night, a touch wakes it. The whole panel can go off too since step 16 (needs #29).
 - **More in Settings** (step 22 made the page): night mode, Wi-Fi, restart. Uptime and memory are on the System screen since step 24.
 - **More apps** on the home screen: the user may want some, none named yet besides System (step 24) and Touch (step 25).
 - **Light behind the keys** below the screen (gpd0-0, not described yet): Home and Back work but can't be seen in the dark.

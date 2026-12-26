@@ -1,7 +1,7 @@
 /*
  * Runs before zImage. The bootloader checks for a zImage header, so this has
  * one. It keeps the power on, stops the watchdog, masks GPIO interrupts, points the display
- * controller (already running, showing the logo) at FB_BASE, paints it, and
+ * controller (after a cold start already running, showing the logo) at FB_BASE, paints it, and
  * jumps to the real zImage placed right after it.
  * The bootloader (Sbl.bin) jumps here, to 0x32000000, with its MMU and D-cache
  * still on (identity map). Linux wants both off and the caches clean, so that
@@ -14,6 +14,7 @@
 	.equ WTCON,     0xe2700000
 	.equ PS_HOLD,   0xe010e81c
 	.equ GPIO,      0xe0200000
+	.equ CLK,       0xe0100000
 
 	.syntax unified
 	.arch armv7-a
@@ -72,6 +73,20 @@ go:
 	ldr	r0, =(GPIO + 0xf00)	/* gph0-3: 4 masks, pending at +0x40 */
 	mov	r5, #4
 	bl	mask_eints
+
+	/*
+	 * Clocks of the display controller. A kernel that starts us by kexec
+	 * switched the screen and them off; its registers don't answer without.
+	 * The screen then stays dark until Linux's display driver starts.
+	 */
+	ldr	r0, =CLK
+	ldr	r3, [r0, #0x464]	/* CLK_GATE_IP1: FIMD */
+	orr	r3, r3, #1
+	str	r3, [r0, #0x464]
+	ldr	r3, [r0, #0x480]	/* CLK_SRC_MASK0: its pixel clock */
+	orr	r3, r3, #(1 << 5)
+	str	r3, [r0, #0x480]
+	dsb
 
 	/* Four horizontal bands: red, green, blue, grey */
 	ldr	r0, =FB_BASE

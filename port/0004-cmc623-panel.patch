@@ -1,0 +1,386 @@
+drm/panel: add the screen of the Samsung Galaxy Tab GT-P1000
+
+diff -urN a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+--- a/drivers/gpu/drm/panel/Kconfig	2026-12-26 20:57:48.195589755 +0100
++++ b/drivers/gpu/drm/panel/Kconfig	2026-12-26 20:57:48.197158559 +0100
+@@ -729,6 +729,14 @@
+ 	  Say Y or M here if you want to enable support for the
+ 	  Samsung AMS639RQ08 FHD Plus (2340x1080@60Hz) CMD mode panel.
+ 
++config DRM_PANEL_SAMSUNG_CMC623
++	tristate "Samsung Galaxy Tab GT-P1000 screen"
++	depends on OF && I2C
++	depends on BACKLIGHT_CLASS_DEVICE
++	help
++	  The 7" LVDS panel of the Galaxy Tab GT-P1000 with the CMC623 image
++	  processor in front of it, which also makes the backlight PWM.
++
+ config DRM_PANEL_SAMSUNG_S6E88A0_AMS427AP24
+ 	tristate "Samsung AMS427AP24 panel with S6E88A0 controller"
+ 	depends on GPIOLIB && OF && REGULATOR
+diff -urN a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
+--- a/drivers/gpu/drm/panel/Makefile	2026-12-26 20:57:48.196084066 +0100
++++ b/drivers/gpu/drm/panel/Makefile	2026-12-26 20:57:48.197182769 +0100
+@@ -73,6 +73,7 @@
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_AMS581VF01) += panel-samsung-ams581vf01.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_AMS639RQ08) += panel-samsung-ams639rq08.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_ATNA33XC20) += panel-samsung-atna33xc20.o
++obj-$(CONFIG_DRM_PANEL_SAMSUNG_CMC623) += panel-samsung-cmc623.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_DB7430) += panel-samsung-db7430.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_LD9040) += panel-samsung-ld9040.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_S6D16D0) += panel-samsung-s6d16d0.o
+diff -urN a/drivers/gpu/drm/panel/panel-samsung-cmc623.c b/drivers/gpu/drm/panel/panel-samsung-cmc623.c
+--- a/drivers/gpu/drm/panel/panel-samsung-cmc623.c	1970-01-01 01:00:00.000000000 +0100
++++ b/drivers/gpu/drm/panel/panel-samsung-cmc623.c	2026-12-26 20:57:48.197196259 +0100
+@@ -0,0 +1,351 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Screen of the Samsung Galaxy Tab GT-P1000: the CMC623 image processor, the
++ * LVDS transmitter and the 7" 1024x600 panel (LMS700JF) behind it, and the
++ * backlight, whose PWM the CMC623 makes.
++ *
++ * Only the CMC623 has registers (I2C); the panel just wants its supplies in
++ * the right order. Order, waits and register values are those of Samsung's
++ * kernel (tune_cmc623.c, s3cfb_lms700jf.c), and the registers are the same as
++ * the bootloader leaves them. No picture processing: the chip passes it through.
++ */
++#include <linux/backlight.h>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/regulator/consumer.h>
++
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++
++#define CMC623_BANK		0x00
++#define CMC623_LATCH		0x28	/* written registers take effect */
++#define CMC623_PWM		0xb4
++#define CMC623_PWM_MANUAL	0x4000	/* not following the picture (CABC) */
++#define CMC623_PWM_DUTY_SHIFT	4
++#define CMC623_PWM_DUTY_MASK	0x7f
++
++/* Percent. Samsung's kernel stops at 80 on the GT-P1000's panel */
++#define CMC623_MAX_DUTY		80
++/* What the bootloader sets */
++#define CMC623_DEFAULT_DUTY	28
++
++struct cmc623 {
++	struct drm_panel panel;
++	struct i2c_client *client;
++	struct regulator *vcc;			/* panel */
++	struct gpio_desc *enable;		/* CMC623 1.2 V and 3.3 V */
++	struct gpio_desc *failsafe;
++	struct gpio_desc *bypass;
++	struct gpio_desc *sleep;
++	struct gpio_desc *reset;
++	struct gpio_desc *panel_enable;		/* panel and backlight */
++	struct gpio_desc *lvds_shutdown;
++	struct mutex lock;			/* powered, and the chip's banks */
++	bool powered;				/* the chip answers on I2C */
++	bool vcc_on;
++};
++
++struct cmc623_reg {
++	u8 reg;
++	u16 val;
++};
++
++static const struct cmc623_reg cmc623_init[] = {
++	{ CMC623_BANK, 0 },
++	{ 0x01, 0x0020 },	/* no picture processing */
++	{ CMC623_PWM, CMC623_PWM_MANUAL },	/* backlight dark until enabled */
++	{ 0xb3, 0xffff },	/* PWM step */
++	{ 0x10, 0x001a },	/* pixel clock polarity */
++	{ 0x24, 0x0001 },	/* polarity */
++	{ 0x0b, 0x0184 },	/* clock gating */
++	{ 0x0f, 0x0010 },	/* PWM clock */
++	{ 0x0d, 0x1a08 },	/* stage A clock, for 54 MHz pixels */
++	{ 0x0e, 0x0809 },	/* stage B clock, the same */
++	{ 0x22, 1024 },
++	{ 0x23, 600 },
++	{ 0x2c, 0x0fff },	/* noise reduction bypassed, to 0x2f */
++	{ 0x2d, 0x1900 },
++	{ 0x2e, 0x0000 },
++	{ 0x2f, 0x00ff },
++	{ 0x3a, 0x0000 },	/* sharpness and the like off */
++	{ CMC623_BANK, 1 },
++	{ 0x09, 1024 },
++	{ 0x0a, 600 },
++	{ 0x0b, 1024 },
++	{ 0x0c, 600 },
++	{ 0x01, 0x0500 },	/* line buffer */
++	{ 0x06, 0x0074 },	/* its memory's refresh time, for 54 MHz pixels */
++	{ 0x07, 0x2225 },	/* its memory */
++	{ 0x68, 0x0080 },	/* output polarity */
++	{ 0x6c, 10 << 8 | 50 },		/* vsync, hsync length */
++	{ 0x6d, 11 << 8 | 10 },		/* vertical back, front porch */
++	{ 0x6e, 210 << 8 | 142 },	/* horizontal back, front porch */
++	{ CMC623_BANK, 0 },
++	{ CMC623_LATCH, 0 },
++	{ 0x09, 0x0000 },	/* restart with these */
++	{ 0x09, 0xffff },
++};
++
++static const struct drm_display_mode cmc623_mode = {
++	.clock = 54000,
++	.hdisplay = 1024,
++	.hsync_start = 1024 + 142,
++	.hsync_end = 1024 + 142 + 50,
++	.htotal = 1024 + 142 + 50 + 210,
++	.vdisplay = 600,
++	.vsync_start = 600 + 10,
++	.vsync_end = 600 + 10 + 10,
++	.vtotal = 600 + 10 + 10 + 11,
++	.width_mm = 154,
++	.height_mm = 90,
++	.flags = DRM_MODE_FLAG_NHSYNC | DRM_MODE_FLAG_NVSYNC,
++	.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
++};
++
++static struct cmc623 *to_cmc623(struct drm_panel *panel)
++{
++	return container_of(panel, struct cmc623, panel);
++}
++
++static int cmc623_write(struct cmc623 *cmc, u8 reg, u16 val)
++{
++	return i2c_smbus_write_word_swapped(cmc->client, reg, val);
++}
++
++/* Everything off, whoever switched it on. lock is held */
++static void cmc623_power_off(struct cmc623 *cmc)
++{
++	cmc->powered = false;
++
++	gpiod_direction_output(cmc->lvds_shutdown, 1);
++	msleep(20);
++	gpiod_direction_output(cmc->panel_enable, 0);
++	msleep(150);
++	if (cmc->vcc_on)
++		regulator_disable(cmc->vcc);
++	cmc->vcc_on = false;
++
++	gpiod_direction_output(cmc->sleep, 1);
++	gpiod_direction_output(cmc->bypass, 1);
++	usleep_range(1000, 2000);
++	gpiod_direction_output(cmc->failsafe, 1);
++	gpiod_direction_output(cmc->enable, 0);
++	gpiod_direction_output(cmc->failsafe, 0);
++	/* The least time off before it may come on again */
++	msleep(100);
++}
++
++static int cmc623_unprepare(struct drm_panel *panel)
++{
++	struct cmc623 *cmc = to_cmc623(panel);
++
++	mutex_lock(&cmc->lock);
++	cmc623_power_off(cmc);
++	mutex_unlock(&cmc->lock);
++	return 0;
++}
++
++/* The display controller is running already: the CMC623 needs its clock */
++static int cmc623_prepare(struct drm_panel *panel)
++{
++	struct cmc623 *cmc = to_cmc623(panel);
++	int ret, i;
++
++	mutex_lock(&cmc->lock);
++
++	/* The bootloader leaves it on. Start from a known state */
++	if (gpiod_get_raw_value_cansleep(cmc->enable))
++		cmc623_power_off(cmc);
++
++	gpiod_direction_output(cmc->reset, 0);
++	gpiod_direction_output(cmc->failsafe, 1);
++	usleep_range(1000, 2000);
++	gpiod_direction_output(cmc->enable, 1);
++	usleep_range(1000, 2000);
++	gpiod_direction_output(cmc->failsafe, 0);
++	usleep_range(1000, 2000);
++	gpiod_direction_output(cmc->bypass, 0);
++	usleep_range(1000, 2000);
++	gpiod_direction_output(cmc->sleep, 0);
++	usleep_range(1000, 2000);
++	gpiod_direction_output(cmc->reset, 1);
++	usleep_range(5000, 6000);
++	gpiod_direction_output(cmc->reset, 0);
++	usleep_range(1000, 2000);
++
++	for (i = 0; i < ARRAY_SIZE(cmc623_init); i++) {
++		ret = cmc623_write(cmc, cmc623_init[i].reg, cmc623_init[i].val);
++		if (ret) {
++			dev_err(panel->dev, "register 0x%02x: %d\n",
++				cmc623_init[i].reg, ret);
++			goto off;
++		}
++	}
++	usleep_range(5000, 6000);
++	ret = cmc623_write(cmc, 0x26, 0x0001);
++	if (ret)
++		goto off;
++	cmc->powered = true;
++
++	ret = regulator_enable(cmc->vcc);
++	if (ret) {
++		dev_err(panel->dev, "panel supply: %d\n", ret);
++		goto off;
++	}
++	cmc->vcc_on = true;
++	gpiod_direction_output(cmc->panel_enable, 1);
++	msleep(150);
++	gpiod_direction_output(cmc->lvds_shutdown, 0);
++	usleep_range(1000, 2000);
++
++	mutex_unlock(&cmc->lock);
++	return 0;
++
++off:
++	cmc623_power_off(cmc);
++	mutex_unlock(&cmc->lock);
++	return ret;
++}
++
++/* The backlight comes on after this: let a few frames through first */
++static int cmc623_enable(struct drm_panel *panel)
++{
++	msleep(50);
++	return 0;
++}
++
++static int cmc623_get_modes(struct drm_panel *panel, struct drm_connector *connector)
++{
++	struct drm_display_mode *mode = drm_mode_duplicate(connector->dev, &cmc623_mode);
++
++	if (!mode)
++		return -ENOMEM;
++	drm_mode_set_name(mode);
++	drm_mode_probed_add(connector, mode);
++	connector->display_info.width_mm = mode->width_mm;
++	connector->display_info.height_mm = mode->height_mm;
++	connector->display_info.bpc = 8;
++	return 1;
++}
++
++static const struct drm_panel_funcs cmc623_panel_funcs = {
++	.prepare = cmc623_prepare,
++	.enable = cmc623_enable,
++	.unprepare = cmc623_unprepare,
++	.get_modes = cmc623_get_modes,
++};
++
++static int cmc623_bl_update_status(struct backlight_device *bl)
++{
++	struct cmc623 *cmc = bl_get_data(bl);
++	int duty = backlight_get_brightness(bl);
++	int ret = 0;
++
++	mutex_lock(&cmc->lock);
++	/* Off: the level is kept and set when the panel comes on */
++	if (cmc->powered) {
++		ret = cmc623_write(cmc, CMC623_BANK, 0);
++		if (!ret)
++			ret = cmc623_write(cmc, CMC623_PWM,
++				CMC623_PWM_MANUAL | duty << CMC623_PWM_DUTY_SHIFT);
++		if (!ret)
++			ret = cmc623_write(cmc, CMC623_LATCH, 0);
++	}
++	mutex_unlock(&cmc->lock);
++	return ret;
++}
++
++static const struct backlight_ops cmc623_bl_ops = {
++	.options = BL_CORE_SUSPENDRESUME,
++	.update_status = cmc623_bl_update_status,
++};
++
++static int cmc623_probe(struct i2c_client *client)
++{
++	struct backlight_properties props = {
++		.type = BACKLIGHT_RAW,
++		.scale = BACKLIGHT_SCALE_LINEAR,
++		.max_brightness = CMC623_MAX_DUTY,
++		.brightness = CMC623_DEFAULT_DUTY,
++		.power = BACKLIGHT_POWER_OFF,
++	};
++	struct device *dev = &client->dev;
++	struct cmc623 *cmc;
++	int ret;
++
++	cmc = devm_drm_panel_alloc(dev, struct cmc623, panel, &cmc623_panel_funcs,
++				   DRM_MODE_CONNECTOR_DPI);
++	if (IS_ERR(cmc))
++		return PTR_ERR(cmc);
++	cmc->client = client;
++	i2c_set_clientdata(client, cmc);
++	ret = devm_mutex_init(dev, &cmc->lock);
++	if (ret)
++		return ret;
++
++	cmc->vcc = devm_regulator_get(dev, "vcc");
++	if (IS_ERR(cmc->vcc))
++		return dev_err_probe(dev, PTR_ERR(cmc->vcc), "panel supply\n");
++
++	/* As they are: the bootloader's picture stays until the first prepare */
++	cmc->enable = devm_gpiod_get(dev, "enable", GPIOD_ASIS);
++	cmc->failsafe = devm_gpiod_get(dev, "failsafe", GPIOD_ASIS);
++	cmc->bypass = devm_gpiod_get(dev, "bypass", GPIOD_ASIS);
++	cmc->sleep = devm_gpiod_get(dev, "sleep", GPIOD_ASIS);
++	cmc->reset = devm_gpiod_get(dev, "reset", GPIOD_ASIS);
++	cmc->panel_enable = devm_gpiod_get(dev, "panel-enable", GPIOD_ASIS);
++	cmc->lvds_shutdown = devm_gpiod_get(dev, "lvds-shutdown", GPIOD_ASIS);
++	if (IS_ERR(cmc->enable) || IS_ERR(cmc->failsafe) || IS_ERR(cmc->bypass) ||
++	    IS_ERR(cmc->sleep) || IS_ERR(cmc->reset) || IS_ERR(cmc->panel_enable) ||
++	    IS_ERR(cmc->lvds_shutdown))
++		return dev_err_probe(dev, -EINVAL, "missing a pin\n");
++
++	/* On from the bootloader: keep its level. Off after a kexec */
++	if (gpiod_get_raw_value_cansleep(cmc->enable)) {
++		ret = cmc623_write(cmc, CMC623_BANK, 0);
++		if (!ret)
++			ret = i2c_smbus_read_word_swapped(client, CMC623_PWM);
++		if (ret < 0)
++			return dev_err_probe(dev, ret, "no answer\n");
++		ret = ret >> CMC623_PWM_DUTY_SHIFT & CMC623_PWM_DUTY_MASK;
++		if (ret)
++			props.brightness = min(ret, CMC623_MAX_DUTY);
++	}
++
++	cmc->panel.backlight = devm_backlight_device_register(dev, "cmc623", dev, cmc,
++							      &cmc623_bl_ops, &props);
++	if (IS_ERR(cmc->panel.backlight))
++		return PTR_ERR(cmc->panel.backlight);
++
++	drm_panel_add(&cmc->panel);
++	return 0;
++}
++
++static void cmc623_remove(struct i2c_client *client)
++{
++	struct cmc623 *cmc = i2c_get_clientdata(client);
++
++	drm_panel_remove(&cmc->panel);
++}
++
++static const struct of_device_id cmc623_of_match[] = {
++	{ .compatible = "samsung,p1-cmc623-panel" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, cmc623_of_match);
++
++static struct i2c_driver cmc623_driver = {
++	.driver = {
++		.name = "panel-samsung-cmc623",
++		.of_match_table = cmc623_of_match,
++	},
++	.probe = cmc623_probe,
++	.remove = cmc623_remove,
++};
++module_i2c_driver(cmc623_driver);
++
++MODULE_DESCRIPTION("Samsung Galaxy Tab GT-P1000 screen (CMC623, LVDS panel, backlight)");
++MODULE_LICENSE("GPL");

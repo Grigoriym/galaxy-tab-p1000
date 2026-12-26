@@ -44,8 +44,8 @@ Not checked: Wi-Fi/sound/camera on the BOJJ2 kernel. Never flash the bootloader.
 ## Our kernel (`port/`, build with `port/build.sh`, ~1 min, flashes nothing)
 Linux 6.18.71 + BusyBox, runs from RAM and hands over to Alpine if the SD card has it (Alpine, below). Sources, toolchain,
 output in `~/firmware/p1-linux/`. `shim.S` runs first: turns MMU and caches
-off, paints four bands and points the display at 0x5f000000, which Linux uses
-as a simple framebuffer. build.sh applies the patches only to a clean tree: after
+off, paints four bands and points the display at 0x5f000000, where Linux's early console writes until the display
+driver starts (~2 s, see Screen). build.sh applies the patches only to a clean tree: after
 changing a patch, reverse the old one there first.
 
 **Try a kernel without flashing**: `port/tabsh --kexec ~/firmware/p1-linux/out/p1-test.img`, back in ~13 s, with Alpine ~22 s.
@@ -56,6 +56,9 @@ The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed o
 one flashed, and a kernel that hangs costs a power cycle.
 Flashed now: build #28 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build28-step14.img`
 (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
+Newest: build #29 with the real display driver, `~/firmware/p1-linux/out/p1-build29-step16.img`. **Not flashed**, so not seen from a real
+cold start, only by kexec. From #29 on, don't kexec an image older than #29: the display clock is off then, and the old `shim.S` writes to
+the display controller without switching it on (would probably hang, not tried).
 
 `port/tabsh --put FILE DEST` copies a file to the tablet (3 MB in 0.9 s, checked by sha256). To run something
 after the shell answers, end with `& true`, not `&` alone: `port/tabsh '(sleep 1; reboot -f) & true'`. In Alpine use `reboot`, not `reboot -f`: it unmounts the card first.
@@ -158,12 +161,23 @@ and Linux then switches off the line that all banks except gph share (`irq 46: n
 but never reports. So `shim.S` masks them all. A device that works after a cold boot but is dead after a kexec:
 look for that line in `dmesg` first.
 
-**Screen**: the user holds the tablet turned by 180°, so the console is too (`fbcon=rotate:2`). Only the console:
+**Screen** (since build #29): Exynos DRM with our panel driver, `port/0004-*.patch` (CMC623, LVDS, panel, backlight in one) and
+`port/0005-*.patch` (the bootloader sends the picture through the processor's image enhancer, mDNIe; the driver takes the direct path).
+`/dev/fb0` is as before (1024x600 BGRX, 4096 bytes a line). #28 still has the bootloader's picture.
+- Panel off: `echo 4 > /sys/class/graphics/fb0/blank`, on: `echo 0 > ...`, back after ~0.3 s with the same picture. Programs can go on drawing.
+  Saves ~0.35 A on top of the backlight's ~0.3 A at 80 (differences, USB cable in).
+- While it is off the display controller has no clock: don't read its registers (`p1regs mem f8000000`), that probably hangs (not tried).
+- After a kexec the screen stays dark, without the bands, until the driver starts.
+- Was the chip set up right? Its registers must equal the bootloader's: `p1regs i2c 6 38 0 100 w` before and after. Second bank: write 1 to register 0
+  first, and 0 afterwards (`p1regs` can't write). Samsung's `cmc623_initial_set` gives the same values.
+- Timing: 1024+142+50+210 by 600+10+10+11, 54 MHz from VPLL, both syncs inverted.
+
+**Which way up**: the user holds the tablet turned by 180°, so the console is too (`fbcon=rotate:2`). Only the console:
 `/dev/fb0` and touch coordinates stay the panel's, and they match each other. A program that draws has to turn both.
 To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 180°).
 
 **Backlight**: `/sys/class/backlight/cmc623/`: `brightness` 0-80 (80 is the most Samsung's kernel uses on this panel), `bl_power` 4 is off,
-0 is on with the old brightness. The bootloader leaves 28, and a kexec keeps the level. Off saves ~0.1 A at 28.
+0 is on with the old brightness. The bootloader leaves 28; from #29 on it is 28 after a kexec too, until `dash` sets its own. Off saves ~0.1 A at 28.
 
 `build.sh` prints `NOT SET` for any wanted config option that didn't survive.
 
@@ -173,7 +187,7 @@ To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 1
 - Sbl.bin loads the kernel at 0x32000000 and jumps with its MMU and D-cache on.
 - PMIC MAX8998: I2C on gpj4-0/gpj4-3, address 0x66. All supplies from `mach-p1.c` are in the DTS. LDO5, 6, 10 are on
   from the bootloader but not in `mach-p1.c`: not described, so nothing switches them off.
-  **Linux switches off every supply without a user**: what must stay on (CPU, core, LDO17 for the panel) is `always-on`.
+  **Linux switches off every supply without a user**: what must stay on (CPU, core) is `always-on`. LDO17 belongs to the panel driver.
   Camera supplies are off and uncertain: LDO14 is 1.8 V in the stock boot log, 1.2 V in `mach-p1.c`.
 - **CPU and core voltage**, from the table inside the stock BOJJ2 zImage, same as mainline's: 1000 MHz 1.25 V, 800 1.20,
   400 1.05, 200 and 100 0.95; core 1.10 V, 1.00 at 100 MHz. **Not from `downstream/`'s `cpu-freq.c`**: that is an
@@ -194,8 +208,8 @@ To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 1
   only reads them, so "maxtouch.cfg failed" in `dmesg` is normal. No reset pin.
 - CMC623 (image processor, makes the backlight PWM): I2C on mp04-5/mp04-6, 0x38, registers 16 bits, high byte first (`p1regs ... w`
   prints them swapped). Backlight: register 0 = 0 (bank), 0xb4 = 0x4000 + duty * 16, 0x28 = 0 (takes effect).
-  Its pins sleep, enable, reset, shutdown, bypass are gpc1-0 to 4, all high from the bootloader, not described. Panel type: VA (stock log).
-- Panel and backlight power: `GPIO_LCD_LDO_EN` gpj2-6, `GPIO_LVDS_SHDN` mp05-4 (`s3cfb_lms700jf.c`), not described, on from the bootloader.
+  Its pins sleep, enable, reset, shutdown, bypass are gpc1-0 to 4, all high from the bootloader. Panel type: VA (stock log).
+- Panel and backlight power: `GPIO_LCD_LDO_EN` gpj2-6, `GPIO_LVDS_SHDN` mp05-4 (`s3cfb_lms700jf.c`), on from the bootloader.
 - Buttons, active low: power gph2-6, volume up gph3-0, down gph3-1 (aries has up on gph3-2).
   Light behind the touch keys: gpd0-0 (`KEYLED_EN`), not described yet.
 - Storage controllers: `sdhci0` eMMC (`mmcblk0`), `sdhci2` SD slot (`mmcblk2`, tested), `sdhci3` Wi-Fi (`mmc3`).
