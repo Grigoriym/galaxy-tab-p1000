@@ -83,7 +83,7 @@ a broken Alpine is to take the card out**.
 
 **Wi-Fi**: `ssh -t -F port/ssh_config tab wifi-join` asks for the network and password (2.4 GHz only with this firmware) and
 stores them on the SD card; from then on it joins at every start. `wpa_supplicant` is an OpenRC service, `udhcpc` runs from
-`/etc/inittab`. SSH works over Wi-Fi too (key only). The RAM shell has `wlan0` but nothing to join a network with.
+`/etc/inittab`. SSH works over Wi-Fi too (key only): `ssh -F port/ssh_config -o HostName=<its address> -o HostKeyAlias=172.16.42.1 tab`. The RAM shell has `wlan0` but nothing to join a network with.
 - Firmware and NVRAM are in `~/firmware/p1-linux/wifi/` and **in the image**, because the driver is built in and asks for them
   before the SD card is there. Firmware: `brcmfmac4329-sdio.bin` from linux-firmware (4.220.48). NVRAM: Samsung's
   `nvram_net.txt`, the one for board R1.2 (the `_lna`/`_nolna` ones are for R0.4).
