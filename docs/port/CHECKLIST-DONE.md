@@ -181,5 +181,6 @@ page was open showed up, an IP address in them became "…". Two swipes drew the
 Clear emptied the place, a tap on the header left it, and the dashboard still worked. System screen open: 18-23% CPU (one core), memory 69 MB
 a few minutes after the start.
 Note: the kernel's first line names who built it on which computer, so `user@host` is hidden too, not only addresses.
-Not tried: a real finger, wide on the tablet (only the tests and pictures on the PC).
+The user then drew with a finger: "seems fine".
+Not tried: wide on the tablet (only the tests and pictures on the PC).
 Next: step 16, or 21 when the converter is here.
