@@ -65,6 +65,7 @@ show (label data, connector) is in the Homebox entry.
 - **2026-12-26: our own program shows the home dashboard at every start** (`dash/`, Go, no X, no browser): the browser with
   Grafana's page took minutes to load and seconds to scroll. What is shown (panels, queries, colours, words) is read from
   the Grafana dashboard, never copied here; `dash/pages.go` only says where each panel goes.
+- **2026-12-26: no ready-made desktop.** `dash/` has its own home screen: Dashboard, Settings, room for more. It starts with the dashboard.
 - **2026-12-21: goal = port mainline Linux to it** (user: "fine with
   breaking new grounds"). Nobody has done this tablet (see
   `docs/options.md`); its sister phone, the Galaxy S (aries), is in mainline

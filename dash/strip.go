@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"image"
+)
 
 // The panel's own memory. For someone holding the tablet wide with the dock connector on the right it is upside down.
 const panelW, panelH = 1024, 600
@@ -29,22 +32,31 @@ func setTurn(degrees int) error {
 		return fmt.Errorf("turn %d: only 0, 90, 180 or 270", degrees)
 	}
 	turn, bodyH = degrees, H-headH
+	layoutSettings()
 	return nil
 }
 
 // headFirst: the header lies at the start of the memory (its first rows or columns), not at the end
 func headFirst() bool { return turn == 90 || turn == 180 }
 
-// touchAxis: which of the touchscreen's axes runs across the picture, and whether backwards
-func touchAxis() (axis uint16, mirrored bool) {
-	if alongMemory {
-		return 0, turn == 0
+// eye: which point of the picture is at a place of the panel
+func eye(x, y int) (int, int) {
+	switch turn {
+	case 90:
+		return panelH - 1 - y, x
+	case 180:
+		return x, y
+	case 270:
+		return y, panelW - 1 - x
 	}
-	return 1, turn == 90
+	return panelW - 1 - x, panelH - 1 - y
 }
 
 // turned writes the picture the way it goes into the panel's memory, BGRX. A tall one has its columns as rows there.
-func (p *Painter) turned(dst []uint32) {
+func (p *Painter) turned(dst []uint32) { p.turnedPart(dst, p.Rect) }
+
+// turnedPart does it for a part of the picture only
+func (p *Painter) turnedPart(dst []uint32, part image.Rectangle) {
 	w, h := p.Rect.Dx(), p.Rect.Dy()
 	at, right, down := 0, 1, w // where the first point goes, and the steps from there
 	switch turn {
@@ -55,9 +67,9 @@ func (p *Painter) turned(dst []uint32) {
 	case 270:
 		at, right, down = h-1, h, -1
 	}
-	for y := range h {
+	for y := part.Min.Y; y < part.Max.Y; y++ {
 		row := p.Pix[y*p.Stride : y*p.Stride+w*4]
-		for x := range w {
+		for x := part.Min.X; x < part.Max.X; x++ {
 			s := row[x*4 : x*4+4 : x*4+4]
 			dst[at+y*down+x*right] = uint32(s[0])<<16 | uint32(s[1])<<8 | uint32(s[2])
 		}

@@ -1,5 +1,5 @@
 #!/bin/sh
-# On the tablet, started by /etc/inittab. The dashboard's address is in /etc/dash-url, how far the picture is turned in /etc/dash-turn (0, 90, 180, 270), the log in /tmp/dash.log
+# On the tablet, started by /etc/inittab. The dashboard's address is in /etc/dash-url, what the settings keep in /etc/dash-turn and /etc/dash-brightness, the log in /tmp/dash.log
 # ntpd corrects the clock over Wi-Fi: keep that for the next start. The dashboard doesn't wait, it uses Grafana's time.
 (
 	for i in $(seq 120); do
@@ -8,4 +8,4 @@
 	done
 ) &
 [ ! -f /tmp/dash.log ] || mv /tmp/dash.log /tmp/dash.log.1
-exec /usr/local/bin/dash -url "$(cat /etc/dash-url)" -turn "$(cat /etc/dash-turn 2>/dev/null || echo 0)" > /tmp/dash.log 2>&1
+exec /usr/local/bin/dash -url "$(cat /etc/dash-url)" > /tmp/dash.log 2>&1

@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -70,11 +71,14 @@ func takeConsole() func() {
 
 type Touch struct {
 	Down bool
-	X    int
+	X, Y int
 }
 
-// readTouch reports the finger's place across the picture, for the eye
-func readTouch(out chan<- Touch) error {
+// The keys below the screen, which belong to the touchscreen
+const keyBack, keyHome = 158, 172
+
+// readTouch reports the finger's place on the picture, for the eye, and the keys below the screen
+func readTouch(out chan<- Touch, keys chan<- int) error {
 	names, _ := filepath.Glob("/sys/class/input/event*/device/name")
 	for _, n := range names {
 		if b, _ := os.ReadFile(n); !strings.Contains(string(b), "maXTouch") {
@@ -84,20 +88,23 @@ func readTouch(out chan<- Touch) error {
 		if err != nil {
 			return err
 		}
-		var abs [6]int32
-		axis, _ := touchAxis()
-		if err := ioctl(f, 0x80184540+uintptr(axis), uintptr(unsafe.Pointer(&abs))); err != nil || abs[2] <= 0 { // EVIOCGABS
-			return fmt.Errorf("touch range %d: %v", abs[2], err)
+		var last, highest [2]int // the kernel reports only what changes, also since before we started
+		for i := range highest {
+			var abs [6]int32
+			if err := ioctl(f, 0x80184540+uintptr(i), uintptr(unsafe.Pointer(&abs))); err != nil || abs[2] <= 0 { // EVIOCGABS
+				return fmt.Errorf("touch range %d: %v", abs[2], err)
+			}
+			last[i], highest[i] = int(abs[0]), int(abs[2])
 		}
-		return decodeTouch(f, int(abs[2]), out)
+		return decodeTouch(f, last, highest, out, keys)
 	}
 	return fmt.Errorf("no touchscreen")
 }
 
-func decodeTouch(f io.Reader, highest int, out chan<- Touch) error {
+func decodeTouch(f io.Reader, last, highest [2]int, out chan<- Touch, keys chan<- int) error {
 	const evSyn, evKey, evAbs, btnTouch, synReport = 0, 1, 3, 0x14a, 0
-	axis, mirrored := touchAxis()
-	var t Touch
+	var down, changed bool
+	x, y := last[0]*panelW/(highest[0]+1), last[1]*panelH/(highest[1]+1) // on the panel
 	b := make([]byte, 16*64)
 	for {
 		n, err := f.Read(b)
@@ -109,15 +116,79 @@ func decodeTouch(f io.Reader, highest int, out chan<- Touch) error {
 			v := int(int32(binary.LittleEndian.Uint32(e[12:])))
 			switch {
 			case kind == evKey && code == btnTouch:
-				t.Down = v != 0
-			case kind == evAbs && code == axis:
-				if mirrored {
-					v = highest - v
-				}
-				t.X = v * W / (highest + 1)
-			case kind == evSyn && code == synReport:
+				down, changed = v != 0, true
+			case kind == evKey && v == 1:
+				keys <- int(code)
+			case kind == evAbs && code == 0:
+				x, changed = v*panelW/(highest[0]+1), true
+			case kind == evAbs && code == 1:
+				y, changed = v*panelH/(highest[1]+1), true
+			case kind == evSyn && code == synReport && changed:
+				t := Touch{Down: down}
+				t.X, t.Y = eye(x, y)
 				out <- t
+				changed = false
 			}
 		}
 	}
+}
+
+// The backlight. Its level is kept for the next start.
+const levelFile, turnFile = "/etc/dash-brightness", "/etc/dash-turn"
+
+type Backlight struct {
+	dir     string // "": none
+	highest int
+}
+
+func number(file string) (n int, err error) {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(strings.TrimSpace(string(b)))
+}
+
+func openBacklight() (b Backlight, brightness float64) {
+	dirs, _ := filepath.Glob("/sys/class/backlight/*")
+	if len(dirs) == 0 {
+		log.Print("no backlight")
+		return b, -1
+	}
+	highest, err := number(dirs[0] + "/max_brightness")
+	if err != nil || highest <= lowestLevel {
+		log.Print("backlight, highest level ", highest, ": ", err)
+		return b, -1
+	}
+	b = Backlight{dirs[0], highest}
+	if level, err := number(levelFile); err == nil {
+		brightness = brightnessOf(level, highest)
+		b.set(brightness)
+	} else if level, err := number(b.dir + "/brightness"); err == nil {
+		brightness = brightnessOf(level, highest)
+	}
+	return
+}
+
+func (b Backlight) set(brightness float64) {
+	if err := os.WriteFile(b.dir+"/brightness", []byte(strconv.Itoa(levelOf(brightness, b.highest))), 0); err != nil {
+		log.Print(err)
+	}
+}
+
+// keep writes a setting so that a power cut leaves the old or the new one, never half of it
+func keep(file string, n int) error {
+	f, err := os.Create(file + ".new")
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(f, n)
+	err = f.Sync()
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err == nil {
+		err = os.Rename(file+".new", file)
+	}
+	return err
 }

@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 16 / 20 (17 dropped) · **Current step:** 21 (18 runs by itself meanwhile)
+**Progress:** 17 / 21 (17 dropped) · **Current step:** 21 (18 runs by itself meanwhile)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -23,7 +23,7 @@ Verify: the panel is off, then on again with the same picture; the same after a 
 
 ## 18. Does it run for days
 
-`dash` was tested for minutes, with one outage of 3.5 minutes made by a blocked route. Tablet runs since 2026-12-26 17:12, `dash` since 17:46 (tall layout; check `uptime` and the first line of the log: a restart begins the count again). Look at its memory (42 MB after 19 minutes, `VmRSS` in `/proc/$(pidof dash)/status`), at `/tmp/dash.log`, and at what happens when Wi-Fi itself goes away.
+`dash` was tested for minutes, with one outage of 3.5 minutes made by a blocked route. Tablet runs since 2026-12-26 17:12, `dash` since 17:58 (step 22; check `uptime` and the first line of the log: a restart begins the count again). Look at its memory (29 MB at the start, the version before had 42 after 19 minutes, `VmRSS` in `/proc/$(pidof dash)/status`), at `/tmp/dash.log`, and at what happens when Wi-Fi itself goes away.
 Verify: after two days the page is current and free memory isn't shrinking.
 
 ## 19. ⛔ Sending the port upstream
@@ -63,6 +63,6 @@ display driver came up in the same talk; they are steps 18 and 16.
 - **Update over Wi-Fi**: `dash/install.sh` and `port/tabsh --kexec` work only over USB so far. Wanted before the tablet goes on the wall.
 - **Fixed address** for the tablet in the router (only the user can), now 192.168.0.75.
 - **Night mode**: dim or switch off the backlight at night, a touch wakes it.
-- **A home screen** (the user's wish): the dashboard as one app, settings as another, room for more later. Open question: our own
-  full-screen launcher in `dash/`'s way (no X), or a ready-made Linux desktop. Settings that make sense: brightness, night mode,
-  Wi-Fi, which way up (`/etc/dash-turn`), restart, and a line with address, uptime and memory.
+- **More in Settings** (step 22 made the page): night mode, Wi-Fi, restart, and a line with address, uptime and memory.
+- **More apps** on the home screen: the user may want some, none named yet.
+- **Light behind the keys** below the screen (gpd0-0, not described yet): Home and Back work but can't be seen in the dark.

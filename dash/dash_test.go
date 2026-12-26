@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"image"
 	"image/color"
 	"math"
 	"slices"
@@ -74,6 +75,22 @@ func TestPictureLandsInItsPlace(t *testing.T) {
 	})
 }
 
+func TestPartIsTheSameAsTheWhole(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		p := NewPainter(W, bodyH)
+		part, whole := make([]uint32, W*bodyH), make([]uint32, W*bodyH)
+		drawSettings(p, .2, -1)
+		p.turned(part)
+		drawBrightness(p, .9)
+		p.turnedPart(part, brightnessCard)
+		drawSettings(p, .9, -1)
+		p.turned(whole)
+		if !slices.Equal(part, whole) {
+			t.Error("different")
+		}
+	})
+}
+
 func TestTouchFollowsThePicture(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
 		var b bytes.Buffer
@@ -84,11 +101,9 @@ func TestTouchFollowsThePicture(t *testing.T) {
 				V    int32
 			}{0, 0, kind, code, int32(v)})
 		}
-		highest := panelW - 1
-		if !alongMemory {
-			highest = panelH - 1
-		}
 		ev(1, 0x14a, 1)
+		ev(0, 0, 0) // nothing changed since the last touch
+		lx, ly := spot(50, 60)
 		for _, x := range []int{0, 100, W - 1} {
 			fx, fy := spot(x, H/2)
 			ev(3, 0, fx)
@@ -97,14 +112,53 @@ func TestTouchFollowsThePicture(t *testing.T) {
 		}
 		ev(1, 0x14a, 0)
 		ev(0, 0, 0)
-		out := make(chan Touch, 9)
-		decodeTouch(&b, highest, out)
-		for _, want := range []Touch{{true, 0}, {true, 100}, {true, W - 1}, {false, W - 1}} {
+		ev(1, keyHome, 1)
+		ev(0, 0, 0)
+		ev(1, keyHome, 0)
+		ev(0, 0, 0)
+		out, keys := make(chan Touch, 9), make(chan int, 9)
+		decodeTouch(&b, [2]int{lx, ly}, [2]int{panelW - 1, panelH - 1}, out, keys)
+		if len(out) != 5 || len(keys) != 1 || <-keys != keyHome {
+			t.Fatal(len(out), "touches,", len(keys), "keys")
+		}
+		for _, want := range []Touch{{true, 50, 60}, {true, 0, H / 2}, {true, 100, H / 2}, {true, W - 1, H / 2}, {false, W - 1, H / 2}} {
 			if got := <-out; got != want {
 				t.Errorf("%v, want %v", got, want)
 			}
 		}
 	})
+}
+
+func TestButtonsAreOnTheScreenAndApart(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		for _, rs := range [][]image.Rectangle{homeTiles(), append(turnButtons(), brightnessCard)} {
+			for i, r := range rs {
+				if !r.In(image.Rect(0, 0, W, bodyH)) || r.Dx() < 60 || r.Dy() < 60 {
+					t.Error(i, r)
+				}
+				for _, other := range rs[:i] {
+					if r.Overlaps(other) {
+						t.Error(r, other)
+					}
+				}
+			}
+		}
+		from, to := sliderEnds()
+		if sliderAt(from-30) != 0 || sliderAt(to+30) != 1 || math.Abs(sliderAt((from+to)/2)-.5) > .01 {
+			t.Error("slider")
+		}
+	})
+}
+
+func TestBrightness(t *testing.T) {
+	if levelOf(0, 80) != lowestLevel || levelOf(1, 80) != 80 || brightnessOf(0, 80) != 0 || brightnessOf(99, 80) != 1 {
+		t.Error("ends")
+	}
+	for l := lowestLevel; l <= 80; l++ {
+		if got := levelOf(brightnessOf(l, 80), 80); got != l {
+			t.Error(l, got)
+		}
+	}
 }
 
 func TestWideAndTallShowTheSamePanels(t *testing.T) {

@@ -390,23 +390,37 @@ func drawGraph(p *Painter, r image.Rectangle, panel *Panel, d *Data) {
 // Header is the line above the pages; it stays while they move
 type Header struct {
 	Now    time.Time // zero: not known yet
-	Page   int
+	Screen int
+	Page   int // of the dashboard
 	Status string
 	Bad    bool
 }
 
 func drawHeader(p *Painter, h Header) {
 	p.rect(p.Bounds(), background)
+	left := 14
+	if h.Screen != screenHome { // a tap anywhere on the header goes there
+		iconHome(p, 28, 22, dim)
+		left = 56
+	}
 	if !h.Now.IsZero() {
-		w := p.text(14, 33, -1, -30, bright, h.Now.Format("15:04"))
-		p.text(14+w+14, 32, -1, 18, dim, h.Now.Format("Monday, 2 January"))
+		w := p.text(left, 33, -1, -30, bright, h.Now.Format("15:04"))
+		p.text(left+w+14, 32, -1, 18, dim, h.Now.Format("Monday, 2 January"))
 	}
 	middle := 0
 	if W < H { // no room between date and status: a line of its own
 		middle = 38
 	}
-	p.text(W/2, middle+21, 0, 17, bright, pages[h.Page].title)
+	switch h.Screen {
+	case screenDashboard:
+		p.text(W/2, middle+21, 0, 17, bright, pages[h.Page].title)
+	case screenSettings:
+		p.text(W/2, middle+27, 0, 22, bright, "Settings")
+	}
 	for i := range pages {
+		if h.Screen != screenDashboard {
+			break
+		}
 		c := gridColor
 		if i == h.Page {
 			c = bright

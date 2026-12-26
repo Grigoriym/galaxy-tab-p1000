@@ -130,5 +130,17 @@ into dots, which 24 hours never would: a line now breaks only where readings are
 Not tried: `dash/install.sh` on a fresh card, and `make-kiosk.sh` bringing the browser back after its change here.
 Next: step 18, or 16.
 
+## 22. ✅ A home screen with settings (2026-12-26)
+The user missed a desktop. Agreed: our own home screen in `dash/`, no X. Tiles for Dashboard and Settings, brightness and which way up
+in Settings; it still starts with the dashboard. How to use it: plan, The dashboard.
+Verified on the tablet with synthetic touches, screen and files read back: header, tiles, Home and Back keys, swipe, brightness from 4 to
+80, sliding off a button does nothing, turning to wide and back, both settings kept after a restart of the program.
+Not tried: a real finger, a restart of the whole tablet, connector up and left (only in the tests on the PC).
+Note: the synthetic touches found two mistakes. When the finger went up during a redraw, its last moves were lost (the slider stopped short,
+sliding off a button still pressed it). And the kernel reports only coordinates that changed, so the first tap after a start could
+land elsewhere: the program now asks for the last place first. A move of the slider took 52 ms, now 25: the round corners of a card went
+through the slow rasterizer with the whole card (30 ms), found by timing each piece on the tablet after a wrong guess.
+Next: step 21, or something from the Backlog.
+
 ## 17. Dropped: a dashboard made for this screen (2026-12-26)
 Step 20 made it pointless: our program lays the same panels out for 1024x600.

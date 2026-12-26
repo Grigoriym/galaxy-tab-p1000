@@ -128,25 +128,30 @@ func (p *Painter) dot(c Pt, radius float64, corners int) {
 	p.ras.ClosePath()
 }
 
-// box is a rectangle with round corners
+// box is a rectangle with round corners. Only the corners go through the rasterizer: it is slow on a large area.
 func (p *Painter) box(r image.Rectangle, radius float64, c color.RGBA) {
-	p.ras.Reset(r.Dx(), r.Dy())
-	w, h := float64(r.Dx()), float64(r.Dy())
-	first := true
-	for i, k := range []Pt{{w - radius, h - radius}, {radius, h - radius}, {radius, radius}, {w - radius, radius}} {
+	n := int(math.Ceil(radius))
+	p.rect(image.Rect(r.Min.X+n, r.Min.Y, r.Max.X-n, r.Max.Y), c)
+	p.rect(image.Rect(r.Min.X, r.Min.Y+n, r.Min.X+n, r.Max.Y-n), c)
+	p.rect(image.Rect(r.Max.X-n, r.Min.Y+n, r.Max.X, r.Max.Y-n), c)
+	for i, at := range []image.Point{{r.Max.X - n, r.Max.Y - n}, {r.Min.X, r.Max.Y - n}, r.Min, {r.Max.X - n, r.Min.Y}} {
+		var in Pt // the corner of this square that lies inside the box, the arc's centre is there or near it
+		if i == 1 || i == 2 {
+			in.X = float64(n)
+		}
+		if i >= 2 {
+			in.Y = float64(n)
+		}
+		mid := Pt{math.Abs(in.X - (float64(n) - radius)), math.Abs(in.Y - (float64(n) - radius))}
+		p.ras.Reset(n, n)
+		p.ras.MoveTo(float32(in.X), float32(in.Y))
 		for j := range 7 {
 			s, co := math.Sincos(math.Pi / 2 * (float64(i) + float64(j)/6))
-			x, y := float32(k.X+radius*co), float32(k.Y+radius*s)
-			if first {
-				p.ras.MoveTo(x, y)
-				first = false
-			} else {
-				p.ras.LineTo(x, y)
-			}
+			p.ras.LineTo(float32(mid.X+radius*co), float32(mid.Y+radius*s))
 		}
+		p.ras.ClosePath()
+		p.fill(image.Rectangle{at, at.Add(image.Pt(n, n))}, c)
 	}
-	p.ras.ClosePath()
-	p.fill(r, c)
 }
 
 // line draws through pts (relative to r's corner), cut off at r. All pieces turn the same way round: the rasterizer
@@ -189,4 +194,3 @@ func (p *Painter) area(r image.Rectangle, pts []Pt, c color.RGBA) {
 	p.ras.ClosePath()
 	p.fill(r, c)
 }
-

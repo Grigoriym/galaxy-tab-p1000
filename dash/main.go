@@ -25,11 +25,18 @@ import (
 
 func main() {
 	address := flag.String("url", "http://192.168.0.139:34897/d/desk/home", "the dashboard's page in Grafana")
-	degrees := flag.Int("turn", 0, "turn the picture clockwise: 0, 90, 180 or 270 degrees. 0 is wide, dock connector on the right; 270 tall, dock connector down")
+	degrees := flag.Int("turn", -1, "turn the picture clockwise: 0, 90, 180 or 270 degrees, else what "+turnFile+" says, else 0. 0 is wide, dock connector on the right; 270 tall, dock connector down")
+	settings := flag.Bool("settings", false, "begin with the settings instead of the dashboard")
 	dir := flag.String("png", "", "write the pages into this folder and stop")
 	flag.Parse()
-	if err := setTurn(*degrees); err != nil {
-		log.Fatal(err)
+	if *degrees >= 0 {
+		if err := setTurn(*degrees); err != nil {
+			log.Fatal(err)
+		}
+	} else if n, err := number(turnFile); err == nil {
+		if err := setTurn(n); err != nil { // a wrong file must not keep the screen dark
+			log.Print(turnFile, ": ", err)
+		}
 	}
 	u, err := url.Parse(*address)
 	if err != nil {
@@ -46,7 +53,11 @@ func main() {
 		}
 		return
 	}
-	run(g)
+	first := screenDashboard
+	if *settings {
+		first = screenSettings
+	}
+	run(g, *address, first)
 }
 
 func pictures(g *Grafana, dir string) error {
@@ -54,21 +65,33 @@ func pictures(g *Grafana, dir string) error {
 	if err != nil {
 		return err
 	}
-	for i, pg := range pages {
-		body, head := NewPainter(W, bodyH), NewPainter(W, headH)
-		drawPage(body, i, d, func() {})
-		drawHeader(head, Header{Now: d.Now, Page: i, Status: d.span()})
+	body := NewPainter(W, bodyH)
+	save := func(name string, h Header) error {
+		head := NewPainter(W, headH)
+		drawHeader(head, h)
 		all := image.NewRGBA(image.Rect(0, 0, W, H))
 		draw.Draw(all, head.Bounds(), head, image.Point{}, draw.Src)
 		draw.Draw(all, image.Rect(0, headH, W, H), body, image.Point{}, draw.Src)
-		f, err := os.Create(filepath.Join(dir, fmt.Sprintf("%d-%s.png", i+1, pg.title)))
+		f, err := os.Create(filepath.Join(dir, name+".png"))
 		if err != nil {
 			return err
 		}
 		if err := png.Encode(f, all); err != nil {
 			return err
 		}
-		if err := f.Close(); err != nil {
+		return f.Close()
+	}
+	drawHome(body, -1)
+	if err := save("home", Header{Now: d.Now, Screen: screenHome}); err != nil {
+		return err
+	}
+	drawSettings(body, .56, -1)
+	if err := save("settings", Header{Now: d.Now, Screen: screenSettings}); err != nil {
+		return err
+	}
+	for i, pg := range pages {
+		drawPage(body, i, d, func() {})
+		if err := save(fmt.Sprintf("%d-%s", i+1, pg.title), Header{Now: d.Now, Screen: screenDashboard, Page: i, Status: d.span()}); err != nil {
 			return err
 		}
 		for _, pl := range pg.panels {
@@ -91,7 +114,7 @@ type News struct {
 	span string
 }
 
-func run(g *Grafana) {
+func run(g *Grafana, address string, screen int) {
 	fb, stride, err := openScreen()
 	if err != nil {
 		log.Fatal(err)
@@ -101,7 +124,8 @@ func run(g *Grafana) {
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 
 	touch := make(chan Touch, 64)
-	go func() { log.Print("touch: ", readTouch(touch)) }()
+	keys := make(chan int, 8)
+	go func() { log.Print("touch: ", readTouch(touch, keys)) }()
 	news, spare := make(chan News), make(chan [][]uint32, 2)
 	var moving atomic.Bool // a finger is on the screen: don't take the CPU
 	for range 2 {
@@ -130,6 +154,8 @@ func run(g *Grafana) {
 		shown = h
 	}
 	clear(fb)
+	body, bodyPic := NewPainter(W, bodyH), make([]uint32, W*bodyH) // of the screens besides the dashboard
+	light, brightness := openBacklight()
 
 	var (
 		pics      [][]uint32
@@ -139,7 +165,10 @@ func run(g *Grafana) {
 		clockAt   time.Time // when clock was right, by the tablet's own running time
 		good      time.Time // last answer, by clock
 		down      bool
-		fromX     int
+		moved     bool // since the finger came down, too far for a tap
+		from      Touch
+		pressed   = -1 // the tile or button under the finger
+		dragging  bool // the brightness
 		fromPos   float64
 		speed     float64 // pixels per second
 		lastX     int
@@ -156,16 +185,64 @@ func run(g *Grafana) {
 		return clock.Add(time.Since(clockAt))
 	}
 	show := func() {
-		if pics != nil {
+		switch {
+		case screen == screenHome:
+			drawHome(body, pressed)
+		case screen == screenSettings:
+			drawSettings(body, brightness, pressed)
+		case pics != nil:
 			copyStrip(fb, stride, pics, int(math.Round(pos)))
+			return
+		default: // the header says what it waits for
+			body.rect(body.Bounds(), background)
+		}
+		body.turned(bodyPic)
+		copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
+	}
+	press := func(i int) {
+		if i != pressed {
+			pressed = i
+			show()
 		}
 	}
+	setLight := func(x int) {
+		if b := sliderAt(x); b != brightness {
+			brightness = b
+			light.set(b)
+			drawBrightness(body, b) // only this card, to keep up with the finger
+			body.turnedPart(bodyPic, brightnessCard)
+			copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
+		}
+	}
+	drop := func() { // the slider is let go
+		if dragging {
+			dragging = false
+			level := levelOf(brightness, light.highest)
+			go func() { // the card can take a while
+				if err := keep(levelFile, level); err != nil {
+					log.Print(err)
+				}
+			}()
+		}
+	}
+	open := func(s int) {
+		drop()
+		pos = math.Round(pos/float64(W)) * float64(W)
+		screen, pressed, sliding = s, -1, false
+		show()
+	}
 	refreshHeader := func() {
-		h := Header{Now: now().Truncate(time.Minute), Page: int(math.Round(pos / float64(W))), Status: span}
+		h := Header{Now: now().Truncate(time.Minute), Screen: screen, Page: int(math.Round(pos / float64(W))), Status: span}
 		if pics == nil {
 			h.Status = "Waiting for Grafana"
 		} else if now().Sub(good) > 150*time.Second {
 			h.Status, h.Bad = "No answer since "+good.Format("15:04"), true
+		}
+		if screen != screenDashboard {
+			h.Page = 0
+			if !h.Bad {
+				h.Status = ""
+			}
 		}
 		if h != shown {
 			header(h)
@@ -174,6 +251,7 @@ func run(g *Grafana) {
 	w := float64(W)
 	const slideTime = 220 * time.Millisecond
 	tick := time.NewTicker(time.Second)
+	show()
 	refreshHeader()
 	for {
 		var frame <-chan time.Time
@@ -194,38 +272,79 @@ func run(g *Grafana) {
 					spare <- pics
 				}
 				pics, clock, clockAt, good, span = n.pics, n.now, time.Now(), n.now, n.span
-				show()
+				if screen == screenDashboard {
+					show()
+				}
 			}
 		case t := <-touch:
 			for down && t.Down && len(touch) > 0 { // only the newest place counts
 				t = <-touch
 			}
 			at := time.Now()
-			switch {
-			case t.Down && !down:
-				down, sliding, fromX, fromPos, lastX, lastTouch, speed = true, false, t.X, pos, t.X, at, 0
-			case t.Down:
-				if dt := at.Sub(lastTouch).Seconds(); dt > 0 && t.X != lastX {
-					speed = .6*speed + .4*float64(lastX-t.X)/dt
+			if t.Down && !down {
+				down, moved, from = true, false, t
+				inBody := t.Y - headH
+				switch screen {
+				case screenDashboard:
+					sliding, fromPos, lastX, lastTouch, speed = false, pos, t.X, at, 0
+				case screenHome:
+					press(hit(homeTiles(), t.X, inBody))
+				case screenSettings:
+					if dragging = brightness >= 0 && image.Pt(t.X, inBody).In(brightnessCard); dragging {
+						setLight(t.X)
+					}
+					press(hit(turnButtons(), t.X, inBody))
+				}
+			} else if down { // also when it goes up: the last moves may have been skipped above
+				if max(t.X-from.X, from.X-t.X, t.Y-from.Y, from.Y-t.Y) > 20 {
+					moved = true
+					press(-1)
+				}
+				if dragging {
+					setLight(t.X)
+				}
+				if screen == screenDashboard && t.X != lastX {
+					if dt := at.Sub(lastTouch).Seconds(); dt > 0 {
+						speed = .6*speed + .4*float64(lastX-t.X)/dt
+					}
 					lastX, lastTouch = t.X, at
+					pos = max(0, min(fromPos+float64(from.X-t.X), float64((len(pages)-1)*W)))
+					show()
 				}
-				pos = max(0, min(fromPos+float64(fromX-t.X), float64((len(pages)-1)*W)))
-				show()
-			case down:
+			}
+			if down && !t.Down {
 				down = false
-				if at.Sub(lastTouch) > 100*time.Millisecond {
-					speed = 0
+				drop()
+				if !moved && from.Y < headH && screen != screenHome {
+					open(screenHome)
+				} else if screen == screenHome && pressed >= 0 {
+					open(apps[pressed].screen)
+				} else if screen == screenSettings && pressed >= 0 {
+					degrees := turns[pressed].degrees
+					press(-1)
+					if degrees != turn {
+						turnTo(degrees, address)
+					}
+				} else if screen == screenDashboard {
+					if at.Sub(lastTouch) > 100*time.Millisecond {
+						speed = 0
+					}
+					page := math.Round(fromPos / w)
+					if moved := pos - fromPos; moved > w/3 || moved > 20 && speed > 300 {
+						page++
+					} else if moved < -w/3 || moved < -20 && speed < -300 {
+						page--
+					}
+					page = max(0, min(page, float64(len(pages)-1)))
+					slideFrom, slideTo, slideAt, sliding = pos, page*w, at, true
 				}
-				page := math.Round(fromPos / w)
-				if moved := pos - fromPos; moved > w/3 || moved > 20 && speed > 300 {
-					page++
-				} else if moved < -w/3 || moved < -20 && speed < -300 {
-					page--
-				}
-				page = max(0, min(page, float64(len(pages)-1)))
-				slideFrom, slideTo, slideAt, sliding = pos, page*w, at, true
 			}
 			moving.Store(down || sliding)
+		case k := <-keys:
+			if (k == keyHome || k == keyBack) && screen != screenHome {
+				open(screenHome)
+				moving.Store(down)
+			}
 		case <-frame:
 			k := min(1, float64(time.Since(slideAt))/float64(slideTime))
 			pos = slideFrom + (slideTo-slideFrom)*(1-(1-k)*(1-k)*(1-k))
@@ -239,6 +358,24 @@ func run(g *Grafana) {
 			refreshHeader()
 		}
 	}
+}
+
+// turnTo keeps the new direction and starts the program again, in the settings: every picture gets another shape.
+// Returns only if that failed.
+func turnTo(degrees int, address string) {
+	if err := keep(turnFile, degrees); err != nil {
+		log.Print(err)
+		return
+	}
+	self, err := os.Executable()
+	if err != nil {
+		log.Print(err)
+		return
+	}
+	// The new one gets this thread's priority, for all its threads
+	syscall.Setpriority(syscall.PRIO_PROCESS, syscall.Gettid(), 0)
+	log.Print("turning to ", degrees)
+	log.Print(syscall.Exec(self, []string{self, "-url", address, "-settings"}, os.Environ()))
 }
 
 func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic.Bool) {
