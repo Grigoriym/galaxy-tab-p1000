@@ -45,7 +45,8 @@ USB charger (5 V) -> USB-C breakout (owned, has the 5.1k resistors) -> converter
 - Cold start with the lab supply limited to 1.2 A: works (user, 2026-12-26). So 1.5 A is enough, with ~0.4 A to spare.
 - It does not start by itself when power comes back on the battery wires (supply off 10 s, on again). It does when 5 V arrives at
   the dock connector: off, supply on, USB cable plugged in, dashboard complete 15 s after the kernel started (2026-12-26). So the
-  charger's 5 V should feed the dock connector's 5 V pins too. Not tested: both arriving at the same moment, as after a power
-  cut, and a charger instead of a PC. The SD card's file system recovered by itself after the cut.
+  charger's 5 V should feed the dock connector's 5 V pins too. It also
+  starts when the cable stays in and the supply goes off for 10 s and on again. Not tested: a charger instead of a PC, and both
+  going off together. The SD card's file system recovered by itself after the cut.
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; a cold start works, and it
 starts by itself when the wall plug is pulled and put back.
