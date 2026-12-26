@@ -5,6 +5,8 @@ export PATH=/bin
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 mount -t devtmpfs dev /dev
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
 exec >/dev/tty0 2>&1 </dev/tty0
 echo; echo "=================================================="
 echo "  MAINLINE LINUX ON THE GALAXY TAB"
@@ -19,8 +21,17 @@ echo "=================================================="
 	sleep 1
 done ) &
 
+# The same cable is also a network: the tablet is 172.16.42.1 and gives the PC .2 (DHCP).
+# SSH with the key only
+( ifconfig lo 127.0.0.1 up
+ifconfig usb0 172.16.42.1 netmask 255.255.255.0 up
+: > /tmp/leases
+( while :; do busybox-extras udhcpd -f /etc/udhcpd.conf; sleep 1; done ) >/tmp/udhcpd.log 2>&1 &
+while :; do dropbear -F -E -s -r /etc/host_ed25519 -p 172.16.42.1:22; sleep 1; done >/tmp/dropbear.log 2>&1
+) &
+
 sleep 4
 echo "--- USB"
-dmesg | grep -iE 'dwc2|hsotg|usb|phy|max8998|fsa9480|i2c|safeout|gadget|g_serial' | tail -n 18
+dmesg | grep -iE 'dwc2|hsotg|usb|phy|max8998|fsa9480|i2c|safeout|gadget|g_cdc|usb0' | tail -n 18
 udc() { for u in /sys/class/udc/*; do [ -e "$u/state" ] && echo "${u##*/}: $(cat $u/state)" && return; done; echo "no USB controller"; }
 while :; do printf '\rup %s s, %s          ' "$(cut -d. -f1 /proc/uptime)" "$(udc)"; sleep 1; done

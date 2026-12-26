@@ -1,15 +1,14 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 7 / 15 · **Current step:** 8
+**Progress:** 8 / 15 · **Current step:** 9
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
 
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
-| 8 | Network and SSH over the USB cable | - | - |
 | 9 | eMMC and SD card | - | maybe an SD card |
-| 10 | ⛔ A real Linux system (Alpine) on storage | 8, 9 | decision |
+| 10 | ⛔ A real Linux system (Alpine) on storage | 9 | decision |
 | 11 | Power chip in full, fuel gauge, CPU speed | - | - |
 | 12 | Touchscreen and buttons | - | touch it |
 | 13 | Wi-Fi | 9 | - |
@@ -17,12 +16,6 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | 15 | ⛔ What it is for, and sending the port upstream | 10, 13 | decision |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
-
-## 8. Network and SSH over the USB cable
-
-`CONFIG_NET`, USB Ethernet next to the serial shell (keep the serial port: it is the fallback).
-Fixed private addresses, a small SSH server in the initramfs, key login only.
-Verify: `ssh` from the PC works, a 10 MB file arrives with the right sha256, `port/tabsh` still works.
 
 ## 9. eMMC and SD card
 

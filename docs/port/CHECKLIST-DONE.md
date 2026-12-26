@@ -42,3 +42,11 @@ the DTS node does nothing, and its probe sends an unlock to the flash. The reade
 flashed kernel through `/dev/mem`, and the only command it can send is "load page". Nothing was flashed.
 Block 1028 is unreadable: a known bad block, see the plan. EFS was copied raw, its files were not
 unpacked. Next: step 8.
+
+## 8. ✅ Network and SSH over the USB cable (2026-12-26)
+`ssh -F port/ssh_config tab`, details in the plan, Our kernel. `g_cdc` replaces `g_serial`: Ethernet and serial.
+Verified on build #13, started by kexec: 10 MB to the tablet in 2.7 s and back in 1.5 s, same sha256;
+login without the key refused (only `publickey` offered); `port/tabsh` works at the same time as SSH.
+Note: the tablet runs a DHCP server instead of the PC getting a fixed setting, so the PC needs no
+configuration; its default route stayed as it was. Nothing was flashed: after `reboot -f` #9 is back, without SSH.
+Next: step 9.

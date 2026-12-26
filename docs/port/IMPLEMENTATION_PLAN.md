@@ -19,7 +19,7 @@ drivers and the dock pins: [../port-map.md](../port-map.md).
    Board voltage: `adb shell cat /sys/class/power_supply/battery/batt_vol`,
    was ~4172 (mV) with USB and supply together. Much above 4250: pull USB.
 4. Download mode (to flash; not needed to try a kernel): tablet off, Vol Down + Power. Leave it: hold Power ~10 s.
-5. With our kernel, no adb: `port/tabsh 'uname -a'` (USB 0525:a4a7). `/dev/ttyACM0` on this PC is
+5. With our kernel, no adb: `port/tabsh 'uname -a'` (USB 0525:a4aa, build #9: a4a7). `/dev/ttyACM0` on this PC is
    another device, `tabsh` finds the right port by itself.
 
 ## Download mode with the buttons: use the mouse's hub
@@ -48,7 +48,7 @@ off, paints four bands and points the display at 0x5f000000, which Linux uses
 as a simple framebuffer. build.sh applies the patch only to a clean tree: after
 changing the patch, reverse the old one there first.
 
-**Try a kernel without flashing**: `port/tabsh --kexec ~/firmware/p1-linux/out/p1-test.img`, back in ~11 s.
+**Try a kernel without flashing**: `port/tabsh --kexec ~/firmware/p1-linux/out/p1-test.img`, back in ~13 s.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
@@ -57,6 +57,17 @@ Flashed now: build #9 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build9
 
 `port/tabsh --put FILE DEST` copies a file to the tablet (3 MB in 0.9 s, checked by sha256). To run something
 after the shell answers, end with `& true`, not `&` alone: `port/tabsh '(sleep 1; reboot -f) & true'`.
+
+**SSH over the same cable** (not in the flashed #9: kexec a newer build first): `ssh -F port/ssh_config tab`.
+The tablet is 172.16.42.1 and gives the PC 172.16.42.2 by DHCP, without router or DNS, so nothing is set up on
+the PC. Key login only. Copy a file: `ssh -F port/ssh_config tab 'cat > /tmp/x' < x` (no scp or sftp on the tablet).
+- The programs are Alpine packages (dropbear, `busybox-extras` for udhcpd), fetched by `port/fetch-ssh.sh`, once.
+  Alpine's `busybox-static` has no udhcpd.
+- Login key, host key and `known_hosts` are in `~/firmware/p1-linux/ssh/`, not in git, and **the image contains
+  the host's private key**. If the host key is lost: `--put` musl, libz and `dropbearkey` from `ssh/root` onto
+  the tablet, run it there, copy the result back as `host_ed25519`, and update `known_hosts`.
+- The PC's ModemManager holds the serial port for ~25 s after each start, looking for a modem. `tabsh` waits for
+  it; `--kexec` checks over SSH first. SSH works during that time.
 
 `build.sh` prints `NOT SET` for any wanted config option that didn't survive.
 

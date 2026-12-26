@@ -1,0 +1,8 @@
+# ssh -F port/ssh_config tab
+Host tab
+	HostName 172.16.42.1
+	User root
+	IdentityFile ~/firmware/p1-linux/ssh/id_ed25519
+	IdentitiesOnly yes
+	UserKnownHostsFile ~/firmware/p1-linux/ssh/known_hosts
+	ConnectTimeout 5

@@ -2,7 +2,7 @@
 # Builds $W/out/p1-test.img = shim + zImage + dtb. Flashes nothing.
 set -euo pipefail
 P=$(cd "$(dirname "$0")" && pwd)
-W=${W:-$HOME/firmware/p1-linux}; K=$W/linux-6.18.71; O=$W/build; OUT=$W/out
+W=${W:-$HOME/firmware/p1-linux}; K=$W/linux-6.18.71; O=$W/build; OUT=$W/out; R=$W/ssh/root
 export ARCH=arm CROSS_COMPILE=$W/toolchain/bin/arm-linux-gnueabi-
 mkdir -p "$O" "$OUT"
 [ -f "$K/drivers/tty/serial/earlycon-p1fb.c" ] || patch -d "$K" -p1 < "$P/0001-p1-bringup-markers-and-earlycon.patch"
@@ -20,6 +20,22 @@ nod /dev/tty0 0600 0 0 c 4 0
 file /bin/busybox $W/initramfs/bin/busybox.static 0755 0 0
 file /bin/p1kexec $OUT/p1kexec 0755 0 0
 file /init $P/init 0755 0 0
+# SSH: see port/fetch-ssh.sh. The host key is fixed, so the PC knows the tablet again
+dir /lib 0755 0 0
+file /lib/ld-musl-armhf.so.1 $R/lib/ld-musl-armhf.so.1 0755 0 0
+slink /lib/libc.musl-armv7.so.1 ld-musl-armhf.so.1 0777 0 0
+file /lib/libz.so.1 $R/usr/lib/libz.so.1 0755 0 0
+file /lib/libskarnet.so.2.16 $R/usr/lib/libskarnet.so.2.16 0755 0 0
+file /lib/libutmps.so.0.1 $R/usr/lib/libutmps.so.0.1 0755 0 0
+file /bin/dropbear $R/usr/sbin/dropbear 0755 0 0
+file /bin/busybox-extras $R/bin/busybox-extras 0755 0 0
+dir /etc 0755 0 0
+file /etc/passwd $P/passwd 0644 0 0
+file /etc/udhcpd.conf $P/udhcpd.conf 0644 0 0
+file /etc/host_ed25519 $W/ssh/host_ed25519 0600 0 0
+dir /root 0700 0 0
+dir /root/.ssh 0700 0 0
+file /root/.ssh/authorized_keys $W/ssh/id_ed25519.pub 0600 0 0
 L
 cd "$K"
 make -s O="$O" s5pv210_defconfig
