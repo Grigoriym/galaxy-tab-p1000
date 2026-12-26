@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 24 / 28 (17, 18 and 19 dropped) · **Current step:** 29 (21 waits for the converter)
+**Progress:** 25 / 28 (17, 18 and 19 dropped) · **Current step:** 30 (21 waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -8,8 +8,7 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
 | 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
-| 29 | Front camera: driver | | |
-| 30 | Front camera: first picture | 29 | look at the pictures |
+| 30 | Front camera: first picture | | look at the pictures |
 | 31 | Camera app in `dash/` | 30 | look at it, touch it |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
@@ -39,24 +38,15 @@ charging circuit get along? 5. Pull the plug and put it back. 6. Build it in, in
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; it starts by
 itself when the wall plug is pulled and put back.
 
-## 29. Front camera: driver
-
-Steps 28 to 31 are the camera, picked by the user (2026-12-26), front one only; the back one is in the backlog. Read plan, Front camera, first.
-**Mainline had a driver for the chip**: `drivers/media/i2c/s5k6aa.c`, still in v6.1, gone in v6.6.
-
-- Bring `s5k6aa.c` from v6.1 to our 6.18: supplies, pins and clock from the device tree instead of platform data
-  (the node is there since step 28), and what changed in V4L2 since.
-- The camera's I2C runs at 65 kHz now: Samsung's ~2800 settings would take about 2 s. Try 400 kHz (`samsung,i2c-max-bus-freq`).
-- Switch on V4L2 and `exynos4-is` (FIMC) in `config.fragment`; in the device tree camera port A with its pins, connected to the sensor.
-  Samsung's values: 8-bit, UYVY, vsync inverted, pixel clock, href and hsync not.
-Verify: `media-ctl -p` shows the sensor linked to a FIMC, a `/dev/video*` for it, no errors in `dmesg`; the screen and the dashboard work as before.
-
 ## 30. Front camera: first picture
 
+Steps 28 to 31 are the camera, picked by the user (2026-12-26), front one only; the back one is in the backlog. Read plan, Front camera, first.
 The hard one: nobody is known to have tried `exynos4-is` on this tablet.
 - First the chip's own test pattern (`s5k6aafx_pattern_on` in Samsung's `s5k6aafx.h`): right or wrong is plain to see, whatever the light.
   Then a real picture, 640x480, into a file, copied to the PC.
-- If nothing arrives: are there FIMC interrupts, then the polarities, then the pixel clock.
+- Start with the kernel of step 29: `port/tabsh --wifi --kexec ~/firmware/p1-linux/out/p1-build35-step29.img`; the camera is `/dev/video1`.
+- If nothing arrives: are there FIMC interrupts (`fb200000.fimc` in `/proc/interrupts`), then the polarities, then the pixel clock. What
+  Samsung sets and our driver doesn't: plan, Front camera.
 - If the colours are bad: Samsung's settings (`s5k6aafx_common`) instead of the old driver's.
 Verify: the user looks at the test pattern and a picture: sharp, right colours, right way up. 100 pictures in a row without an error.
 

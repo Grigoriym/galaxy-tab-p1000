@@ -1,0 +1,52 @@
+media: exynos4-is: fimc: look up the "try" rectangle only when it is asked for
+
+For the active one there is no subdev state: get and set selection warned about the NULL
+pointer (once per boot, "media-ctl -p" is enough). The result was right all the same.
+
+diff -urN a/drivers/media/platform/samsung/exynos4-is/fimc-capture.c b/drivers/media/platform/samsung/exynos4-is/fimc-capture.c
+--- a/drivers/media/platform/samsung/exynos4-is/fimc-capture.c	2026-12-26 22:13:19.715699516 +0100
++++ b/drivers/media/platform/samsung/exynos4-is/fimc-capture.c	2026-12-26 22:13:19.726698089 +0100
+@@ -1602,10 +1602,8 @@
+ 		return 0;
+ 
+ 	case V4L2_SEL_TGT_CROP:
+-		try_sel = v4l2_subdev_state_get_crop(sd_state, sel->pad);
+ 		break;
+ 	case V4L2_SEL_TGT_COMPOSE:
+-		try_sel = v4l2_subdev_state_get_compose(sd_state, sel->pad);
+ 		f = &ctx->d_frame;
+ 		break;
+ 	default:
+@@ -1614,6 +1612,10 @@
+ 	}
+ 
+ 	if (sel->which == V4L2_SUBDEV_FORMAT_TRY) {
++		if (sel->target == V4L2_SEL_TGT_CROP)
++			try_sel = v4l2_subdev_state_get_crop(sd_state, sel->pad);
++		else
++			try_sel = v4l2_subdev_state_get_compose(sd_state, sel->pad);
+ 		sel->r = *try_sel;
+ 	} else {
+ 		r->left = f->offs_h;
+@@ -1649,10 +1651,8 @@
+ 
+ 	switch (sel->target) {
+ 	case V4L2_SEL_TGT_CROP:
+-		try_sel = v4l2_subdev_state_get_crop(sd_state, sel->pad);
+ 		break;
+ 	case V4L2_SEL_TGT_COMPOSE:
+-		try_sel = v4l2_subdev_state_get_compose(sd_state, sel->pad);
+ 		f = &ctx->d_frame;
+ 		break;
+ 	default:
+@@ -1661,6 +1661,10 @@
+ 	}
+ 
+ 	if (sel->which == V4L2_SUBDEV_FORMAT_TRY) {
++		if (sel->target == V4L2_SEL_TGT_CROP)
++			try_sel = v4l2_subdev_state_get_crop(sd_state, sel->pad);
++		else
++			try_sel = v4l2_subdev_state_get_compose(sd_state, sel->pad);
+ 		*try_sel = sel->r;
+ 	} else {
+ 		spin_lock_irqsave(&fimc->slock, flags);

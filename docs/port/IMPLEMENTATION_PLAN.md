@@ -159,13 +159,16 @@ opens `/dev/watchdog` in a minute the tablet should restart into the flashed ker
 Switching it on again loses the log in RAM.
 
 **Read chip registers** (only reads): `p1regs mem ADDR COUNT`, `p1regs i2c BUS CHIP REG COUNT [w]`, numbers in hex.
-PMIC: `p1regs i2c 3 66 0 2f`, fuel gauge: `p1regs i2c 5 36 0 30 w`. Supplies: `/sys/kernel/debug/regulator/regulator_summary`.
+PMIC: `p1regs i2c 3 66 0 2f`, fuel gauge: `p1regs i2c 5 36 0 30 w`. Supplies: `/sys/kernel/debug/regulator/regulator_summary`,
+clocks: `/sys/kernel/debug/clk/clk_summary`; in Alpine first `mount -t debugfs d /sys/kernel/debug`.
 
 `port/0002-*.patch` fixes a mainline bug: after a visit to 100 MHz the memory (DMC0) was refreshed 4 times too
 often, and 4 times more with each kexec. Check: `p1regs mem f0000030 1` is about 0x500 above 100 MHz.
 
 `port/0003-*.patch` fixes another: `sdhci3` was given clock input 3, which doesn't exist (all four controllers use 2). Nobody noticed
 because no mainline board uses `sdhci3`.
+
+`port/0008-*.patch` fixes a third, in the camera driver (FIMC): `media-ctl -p` alone put a warning with a call trace into the log, once per boot.
 
 **Interrupts after a kexec**: the old kernel leaves its GPIO interrupts on. A level one fires before its driver is there,
 and Linux then switches off the line that all banks except gph share (`irq 46: nobody cared`): the device probes fine
@@ -210,6 +213,13 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
   On: LDO11 (2.8 V), LDO12 (1.5 V), LDO13 (2.8 V), 50 us after each; standby high, 500 us; clock, 200 us; reset high, then 100 ms before
   the first read. Off: the other way round, reset first. LDO12 is 1.5 V: a comment in `mach-p1.c` says 1.8, its table 1.5, and the old mainline
   driver wants 1.4 to 1.6 for the core.
+  **Driver** (since step 29, not in the flashed #30): `port/0007-*.patch`, `s5k6aa.c` from v6.1. `/dev/video1` is the camera through FIMC.0,
+  `/dev/v4l-subdev2` the chip itself; video0 and 2 only convert pictures, video3 is FIMC.2, not linked. **Opening `/dev/video1` switches
+  the camera on** and sets it up, closing it switches it off: 0.2 s for both. I2C runs at 378 kHz. Links: `media-ctl -p` (`v4l-utils`, installed
+  on the card by hand).
+  What the driver doesn't set and Samsung's `s5k6aafx_common` does, for when a picture is missing or wrong: PVI mask 0x42 (0x24c),
+  a pixel clock of exactly 24 MHz (the driver allows 24 to 48), mirror 0x0f (0x262, both ways), "NPvi clocks" 2 (the driver: 1).
+  FIMC's clock is MPLL / 4 = 166.75 MHz: with the driver's own 166 MHz the divider would presumably give 133.
   **No I2C on this bus while LDO11 is off**: the lines have no power then, each try waits 5 s ("timeout waiting for bus idle") and ends with EIO.
   The back camera's enable and reset (gpj1-2, gpj1-5) are held low by the front one's pins in the DTS: one of its two possible chips has 0x3c too.
 - **CPU and core voltage**, from the table inside the stock BOJJ2 zImage, same as mainline's: 1000 MHz 1.25 V, 800 1.20,

@@ -232,3 +232,14 @@ Note: "nothing at 0x3c while it is off" alone proves nothing, the whole bus is d
 Read by a small driver in `drivers/misc`, one on/read/off per read of a file in sysfs; taken out again, not in the repository.
 Not tried: the clean build without the test driver was built, not started.
 Next: step 29 (the driver), or 21 when the converter is here.
+
+## 29. ✅ Front camera: driver (2026-12-26)
+Mainline's old `s5k6aa.c` runs on 6.18 (`port/0007-*.patch`) and is linked to FIMC.0. Nothing flashed: test kernels #34 and #35 by kexec, #35 is
+kept as `~/firmware/p1-linux/out/p1-build35-step29.img`. How to use it: plan, Front camera.
+Verified: `media-ctl -p` shows the sensor linked to FIMC.0 and `/dev/video1`; no errors in `dmesg`; camera switched on, set up and off again 25 times
+without an error at 378 kHz, its supplies off afterwards. Dashboard complete 14 s after the start, screen off and on, synthetic taps: as before.
+Note: probing alone had looked perfect; `media-ctl -p`, only meant to show the links, brought out a warning in mainline's FIMC driver
+(`port/0008-*.patch`). Changed in the old driver besides the porting: a failed setup switches the camera off again, an error
+in the preview settings is no longer overwritten by the next write, smallest and largest height were swapped. MIPI and its fourth supply are left out.
+Not tried: a picture, or any streaming at all (that's step 30); a start of this kernel from the bootloader.
+Next: step 30 (first picture), or 21 when the converter is here.

@@ -25,7 +25,8 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 ## What is where
 
 - [`port/`](port): device tree, kernel patches, the code that runs before the kernel (`shim.S`), build script, tools.
-  Patches 2 and 3 fix mistakes in mainline's S5PV210 code and may help on other devices with that chip.
+  Patches 2 and 3 fix mistakes in mainline's S5PV210 code and may help on other devices with that chip; patch 8 fixes a
+  warning in mainline's camera driver (FIMC).
 - [`dash/`](dash): the program on the screen, in Go. Draws straight to the framebuffer, no X and no browser. Reads a Grafana
   dashboard's panels; where each panel goes is fixed in `dash/pages.go`, so another dashboard needs its own layout there.
 - [`docs/port/IMPLEMENTATION_PLAN.md`](docs/port/IMPLEMENTATION_PLAN.md): **the reference**: flashing, the way back to stock,

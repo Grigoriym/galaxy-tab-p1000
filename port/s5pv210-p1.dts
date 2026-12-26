@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
-/* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, screen, USB, storage, touch, buttons, Wi-Fi, backlight. */
+/* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, screen, USB, storage, touch, buttons, Wi-Fi, backlight,
+ * front camera. */
 /dts-v1/;
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
@@ -393,8 +394,45 @@
 	status = "okay";
 };
 
+/* Pictures come in through port A. FIMC clocks: MPLL / 4, as in Samsung's kernel */
+&camera {
+	pinctrl-names = "default";
+	pinctrl-0 = <&cam_port_a_io>;
+
+	parallel-ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@1 {
+			reg = <1>;
+
+			cam_port_a_ep: endpoint {
+				remote-endpoint = <&front_camera_ep>;
+				bus-width = <8>;
+				hsync-active = <1>;
+				vsync-active = <0>;
+				pclk-sample = <1>;
+			};
+		};
+	};
+};
+
+&fimc0 {
+	assigned-clocks = <&clocks MOUT_FIMC0>;
+	assigned-clock-parents = <&clocks MOUT_MPLL>;
+	clock-frequency = <166750000>;
+};
+
+&fimc2 {
+	assigned-clocks = <&clocks MOUT_FIMC2>;
+	assigned-clock-parents = <&clocks MOUT_MPLL>;
+	clock-frequency = <166750000>;
+};
+
 /* Both cameras are on this bus, port A and the same clock. Front one only: the back one is held in reset */
 &i2c0 {
+	samsung,i2c-sda-delay = <100>;
+	samsung,i2c-max-bus-freq = <400000>;
 	status = "okay";
 
 	front_camera: camera@3c {
@@ -413,6 +451,16 @@
 		vdda-supply = <&ldo13_reg>;
 		standby-gpios = <&gpb 0 GPIO_ACTIVE_LOW>;
 		reset-gpios = <&gpb 2 GPIO_ACTIVE_LOW>;
+
+		port {
+			front_camera_ep: endpoint {
+				remote-endpoint = <&cam_port_a_ep>;
+				bus-width = <8>;
+				hsync-active = <1>;
+				vsync-active = <0>;
+				pclk-sample = <1>;
+			};
+		};
 	};
 };
 
