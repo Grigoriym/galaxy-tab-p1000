@@ -3,7 +3,9 @@
  * one. It keeps the power on, stops the watchdog, points the display
  * controller (already running, showing the logo) at FB_BASE, paints it, and
  * jumps to the real zImage placed right after it.
- * MMU and D-cache are off here (ARM boot protocol). Position independent.
+ * The bootloader (Sbl.bin) jumps here, to 0x32000000, with its MMU and D-cache
+ * still on (identity map). Linux wants both off and the caches clean, so that
+ * is done first. Position independent.
  */
 	.equ FB_BASE,   0x5f000000	/* keep in sync with the DTS */
 	.equ FB_W,      1024
@@ -28,6 +30,24 @@ _start:
 go:
 	mov	r9, r1			/* machine id */
 	mov	r10, r2			/* atags */
+
+	/* MMU and caches off. No stores until this is done */
+	cpsid	if
+	mrc	p15, 0, r11, c1, c0, 0	/* as entered, shown by marker 0 */
+	tst	r11, #(1 << 2)
+	blne	flush_dcache		/* write the loaded image back to RAM */
+	bic	r3, r11, #(1 << 12)	/* I */
+	bic	r3, r3, #((1 << 2) | 1)	/* C, M */
+	mcr	p15, 0, r3, c1, c0, 0
+	isb
+	tst	r11, #(1 << 2)
+	blne	flush_dcache		/* whatever came in between */
+	mov	r3, #0
+	mcr	p15, 0, r3, c8, c7, 0	/* TLBs */
+	mcr	p15, 0, r3, c7, c5, 0	/* I-cache */
+	mcr	p15, 0, r3, c7, c5, 6	/* branch predictor */
+	dsb
+	isb
 
 	ldr	r0, =PS_HOLD		/* output, high, enabled */
 	ldr	r3, [r0]
@@ -95,9 +115,14 @@ px:	str	r3, [r0], #4
 wait:	subs	r6, r6, #1
 	bne	wait
 
-	/* Marker 0, black: about to enter zImage. 1-4 are in the kernel patch */
+	/*
+	 * Marker 0: about to enter zImage. Orange if the bootloader left the
+	 * MMU or D-cache on, black if not. 1-4 are in the kernel patch
+	 */
 	ldr	r0, =(FB_BASE + 455 * 4096)
 	mov	r3, #0
+	tst	r11, #((1 << 2) | 1)
+	ldrne	r3, =0x00ff8000
 	ldr	r6, =(FB_W * 20)
 mark:	str	r3, [r0], #4
 	subs	r6, r6, #1
@@ -108,6 +133,46 @@ mark:	str	r3, [r0], #4
 	mov	r1, r9
 	mov	r2, r10
 	b	payload
+
+/* Clean+invalidate all data cache levels by set/way. Clobbers r0-r8, r12 */
+flush_dcache:
+	dmb
+	mrc	p15, 1, r0, c0, c0, 1	/* CLIDR */
+	mov	r3, r0, lsr #23
+	ands	r3, r3, #(7 << 1)	/* level of coherency * 2 */
+	beq	3f
+	mov	r12, #0			/* level * 2 */
+0:	add	r2, r12, r12, lsr #1
+	mov	r1, r0, lsr r2
+	and	r1, r1, #7
+	cmp	r1, #2			/* data or unified cache here? */
+	blt	2f
+	mcr	p15, 2, r12, c0, c0, 0	/* CSSELR */
+	isb
+	mrc	p15, 1, r1, c0, c0, 0	/* CCSIDR */
+	and	r2, r1, #7
+	add	r2, r2, #4		/* set shift */
+	movw	r4, #0x3ff
+	and	r4, r4, r1, lsr #3	/* ways - 1 */
+	clz	r5, r4			/* way shift */
+	movw	r7, #0x7fff
+	and	r7, r7, r1, lsr #13	/* sets - 1 */
+1:	mov	r6, r4
+4:	orr	r8, r12, r6, lsl r5
+	orr	r8, r8, r7, lsl r2
+	mcr	p15, 0, r8, c7, c14, 2
+	subs	r6, r6, #1
+	bge	4b
+	subs	r7, r7, #1
+	bge	1b
+2:	add	r12, r12, #2
+	cmp	r3, r12
+	bgt	0b
+3:	mov	r12, #0
+	mcr	p15, 2, r12, c0, c0, 0
+	dsb
+	isb
+	bx	lr
 
 colours: .word 0x00ff0000, 0x0000ff00, 0x000000ff, 0x00808080
 	.ltorg

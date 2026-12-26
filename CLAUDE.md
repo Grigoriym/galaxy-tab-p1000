@@ -67,8 +67,7 @@ show (label data, connector) is in the Homebox entry.
   `docs/options.md`); its sister phone, the Galaxy S (aries), is in mainline
   and is the starting point. Only the kernel partition gets flashed; **the
   bootloader is never touched** (that is the brick risk), so stock can
-  be put back from download mode, once the PC sees it there (open problem
-  2026-12-25, `docs/next-session.md`).
+  be put back from download mode (USB port matters: `docs/next-session.md`).
 
 ## Milestones
 **Next session starts at `docs/next-session.md`.**
@@ -76,8 +75,8 @@ show (label data, connector) is in the Homebox entry.
 0. **Look** (no changes): runs from the dummy battery and boots; Android
    version, bootloader version, download mode (Vol Down + Power) works;
    anything on it to keep. Facts to Homebox.
-   **State 2026-12-25:** runs from the lab supply; download mode comes up, but
-   over USB only after `adb reboot download`.
+   **State 2026-12-26:** runs from the lab supply; download mode works over USB
+   with the buttons too, on the mouse's hub (`docs/next-session.md`).
    Supply: **4.2 V, never above**, 2 A, leads straight onto the red/black
    wires: a breadboard in the path lost 0.5 V and it shut down at "3%". Left: bootloader version (nothing on it to keep, user). The battery
    went to recycling with its plug, so the wires (AWG 26) are soldered to the
@@ -90,15 +89,14 @@ show (label data, connector) is in the Homebox entry.
    up, a stock kernel flashed back once with Heimdall to prove recovery.
    **State 2026-12-25:** firmware on disk is BOJJ2 (no BOJJ3 found), kernel
    flashed and boots. EFS backup still open.
-   Way back needs the PC to see download mode, which fails when entered with
-   the buttons: see `docs/next-session.md` first.
+   The way back works without Android (buttons, right USB port, 2026-12-26).
 3. **Serial console**: find the UART (board pads or the 30-pin jig mode),
    read the stock boot log. Optional for now: our kernel can print on the
    screen instead (`port/`).
 4. **First mainline boot**: minimal DTS from `s5pv210-galaxys.dts` (CPU,
    RAM, UART), busybox initramfs, a shell on the serial line.
-   **State 2026-12-25:** `port/` boots our own code and draws on the screen;
-   Linux itself stops before printing.
+   **State 2026-12-26: done on the screen instead of serial.** Linux 6.18.71
+   boots to our init script; no interactive shell yet (no input device).
 5. **Hardware one by one**: storage, display + backlight, touch, Wi-Fi,
    charger/fuel gauge. The downstream p1 kernel's board file is the map.
 6. **Userspace and upstream**: Alpine/postmarketOS on it; DTS to mainline,

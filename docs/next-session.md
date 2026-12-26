@@ -1,43 +1,38 @@
-# Start here (written 2026-12-25)
+# Start here (written 2026-12-26)
 
-**State, end of 2026-12-25:** the tablet has OUR first test kernel in the
-KERNEL partition, so Android does not start until the stock kernel is flashed
-back. The bootloader, EFS and data are untouched. Uncommitted in git.
+**State, 2026-12-26: mainline Linux 6.18.71 boots to our own init script on
+the tablet** and shows it on the screen (test 5). The KERNEL partition holds
+that test kernel, so Android does not start until the stock kernel is flashed
+back (step 5 below). Bootloader, EFS and data are untouched.
 
-## First thing to do: get the PC to see download mode
-Entered with the buttons (Vol Down + Power), download mode shows on screen but
-the PC sees no USB device (4 tries, also after a full power cut). Every flash
-so far was entered with `adb reboot download`, or retried from the "phone ! PC"
-screen after a broken flash.
-- Read from the bootloader (Sbl.bin, base 0x40244000, loop at 0x4025428c): on
-  a new cable it resets the FSA9480 and, if that reports a wall charger (0x40),
-  ignores USB until the cable is unplugged.
-- The tablet was always on the PC's Realtek hub (usb 3-1, with the keyboard).
-  Stock Android's log there shows FSA9480 dev1 0x20 = charging USB port.
-  **Theory, not proven**: that hub's charging support trips the check.
-- **Next try: a plain port. Unplug the mouse (Genesys USB 2 hub, usb 7-1) and
-  use its port**, or another computer. The ports on the back of
-  the PC are hard for the user to reach.
-  Look with `lsusb -d 04e8:6601`.
-- If that fails: Vol Up + Power (recovery, own partition bml8, untried: it may
-  load the same KERNEL), then `adb reboot download` if adb is there.
+## Download mode with the buttons: use the mouse's hub
+Off (hold Power ~10 s), then Vol Down + Power, cable in the **Genesys USB 2 hub
+(usb 7-1, where the mouse is)**: the PC sees 04e8:6601 (3 of 3, 2026-12-26).
+On the Realtek hub (usb 3-1, with the keyboard) it never did. Probable reason,
+not proven: Sbl.bin ignores USB if the FSA9480 reports a wall charger, and that
+hub offers charging. So the way back to stock works without Android.
 
-Then flash the debug kernel (user agreed 2026-12-25) and get a photo:
+Flash ours:
 `~/firmware/heimdall-src/new/build/bin/heimdall flash --KERNEL ~/firmware/p1-linux/out/p1-test.img`
-Or the stock kernel to get Android back: step 5 below.
 
 ## Our kernel (`port/`, build with `port/build.sh`, ~1 min, flashes nothing)
 Linux 6.18.71 + BusyBox, runs from RAM, no storage drivers. Sources, toolchain,
-output in `~/firmware/p1-linux/`. `shim.S` runs first: paints four bands and
-points the display at 0x5f000000, which Linux uses as a simple framebuffer.
-- Test 1 (2026-12-25): **the bands showed, colours right.** So the bootloader
-  accepts unsigned kernels, and the screen works without a panel driver. Then
-  Linux stopped before any text; where is unknown.
-- Test 2 (built, NOT flashed yet) adds strips in the grey band, in order:
-  black = entering zImage, white = decompressor started, yellow = unpacked,
-  magenta = kernel entry, cyan = page tables made. Then Linux's early messages
-  as text over the bands (`earlycon=p1fb`). The last thing visible is where it
-  stops.
+output in `~/firmware/p1-linux/`. `shim.S` runs first: turns MMU and caches
+off, paints four bands and points the display at 0x5f000000, which Linux uses
+as a simple framebuffer. build.sh applies the patch only to a clean tree: after
+changing the patch, reverse the old one there first.
+What the tests showed:
+- 1, 2: bands, then only marker 0. Sbl.bin jumps to the kernel at 0x32000000
+  with **MMU and D-cache on**; Linux wants both off and clean.
+- 3: shim turns them off: all markers and the first text. Marker 0 orange =
+  they were on. Stopped after "Memory policy": our earlycon's early_ioremap
+  hits BUG() late in setup_arch, ARM has no `__late_set_fixmap`. Now defined.
+- 4: boots, init counts seconds. `cpufreq: Failed to change cpu frequency: -22`
+  floods the screen: no regulator (PMIC) in the DTS, so raising the voltage
+  is refused.
+- 5: CONFIG_ARM_S5PV210_CPUFREQ off until the PMIC is in the DTS. Boots
+  cleanly: init runs at 1.1 s, 588468 kB RAM, banner and counter on screen.
+- Next (proposed 2026-12-26): USB gadget serial, for a shell from the PC.
 - To do: make our kernel reboot itself into download mode, so the buttons are
   not needed (the bootloader checks REBOOT_MODE in its parameters).
 
@@ -69,8 +64,7 @@ gone, no copy exists). Still open: EFS backup (steps 3 and 4).
    Tablet's /system copy: `tablet-dump/system/` (5 files unreadable without
    root; its inner `system/` is a leftover partial copy).
 2. ~~Partition map~~ done 2026-12-25, `~/firmware/galaxy-tab-p1000/tablet-dump/pit.txt`.
-   Enter download mode with `adb reboot download`: with the buttons the
-   PC sees no USB device (see the top).
+   Enter download mode with `adb reboot download` or the buttons (see the top).
    bml1 IBL+PBL, 2 PIT, 3 EFS, 4 SBL, 5 SBL2, 6 PARAM, **7 KERNEL**,
    8 RECOVERY, 9 FACTORYFS, 10 DBDATAFS, 11 CACHE, 12 MODEM (names from the
    PIT, in order; its sizes match the bml sizes below). Never flash 1, 4, 5.

@@ -80,15 +80,30 @@
  obj-$(CONFIG_SERIAL_EARLYCON_SEMIHOST) += earlycon-semihost.o
  obj-$(CONFIG_SERIAL_EARLYCON_RISCV_SBI) += earlycon-riscv-sbi.o
  
+--- a/arch/arm/include/asm/fixmap.h
++++ b/arch/arm/include/asm/fixmap.h
+@@ -55,6 +55,10 @@
+ 
+ #define __early_set_fixmap	__set_fixmap
+ 
++/* P1 bring-up: lets earlycon-p1fb print between paging_init() and ioremap() */
++#define __late_set_fixmap	__set_fixmap
++#define __late_clear_fixmap(idx) __set_fixmap((idx), 0, __pgprot(0))
++
+ #ifdef CONFIG_MMU
+ 
+ void __set_fixmap(enum fixed_addresses idx, phys_addr_t phys, pgprot_t prot);
 --- /dev/null
 +++ b/drivers/tty/serial/earlycon-p1fb.c
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,119 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Bring-up aid for the Galaxy Tab GT-P1000: early console on the framebuffer
 + * that port/shim.S set up. "earlycon=p1fb,0x5f000000"
 + * 128x37 characters. Wraps to the top instead of scrolling; the line after
 + * the cursor is kept blank, so the newest text is just above the gap.
++ * Use with keep_bootcon: it goes quiet by itself once a framebuffer driver
++ * (simplefb, then fbcon) owns the screen.
 + */
 +#include <linux/console.h>
 +#include <linux/font.h>
@@ -104,6 +119,8 @@
 +#define CH	16
 +#define COLS	(FB_W / CW)
 +#define ROWS	37
++
++extern int num_registered_fb;	/* fbmem.c */
 +
 +static const struct font_desc *font;
 +static unsigned int cx, cy;
@@ -154,6 +171,9 @@
 +
 +static void p1fb_write(struct console *con, const char *s, unsigned int n)
 +{
++	if (num_registered_fb)
++		return;
++
 +	while (n) {
 +		u32 __iomem *p;
 +
