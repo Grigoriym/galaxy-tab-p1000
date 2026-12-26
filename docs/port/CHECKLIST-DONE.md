@@ -99,3 +99,10 @@ controller's registers by hand from a working kernel showed the pins and the fix
 Added on the way: the log of the previous boot in RAM. The clock is wrong after a start (2005), nothing sets it over the network yet.
 The Wi-Fi additions to `alpine-install.sh` were made by hand on this card; a fresh install with them was not run.
 Next: step 14.
+
+## 14. ✅ Backlight (2026-12-26)
+Brightness and off/on through the CMC623, a new small driver (`port/0004-*.patch`). How to use it: plan, Backlight.
+Verified on build #28, started by kexec, not flashed (copy: `~/firmware/p1-linux/out/p1-build28-step14.img`): the user saw the steps
+from 80 down to 1, and the same picture after off and on. The tablet's current follows: 299 mA at 0, 407 at 28, 641 at 80.
+Note: only the backlight. The display driver was split off as step 16. #27 is still the flashed one, without
+brightness control. Next: step 15 (the user's decision) or 16.

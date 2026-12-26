@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-/* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, inherited screen, USB, storage, touch, buttons, Wi-Fi. */
+/* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, inherited screen, USB, storage, touch, buttons, Wi-Fi, backlight. */
 /dts-v1/;
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
@@ -332,6 +332,23 @@
 			maxim,rsns-microohm = <10000>;
 		};
 	};
+
+	/* Image processor between the display controller and the panel; makes the backlight PWM */
+	i2c_cmc: i2c-13 {
+		compatible = "i2c-gpio";
+		sda-gpios = <&mp04 5 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&mp04 6 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cmc_i2c_pins>;
+
+		backlight@38 {
+			compatible = "samsung,cmc623";
+			reg = <0x38>;
+		};
+	};
 };
 
 &hsotg {
@@ -435,6 +452,12 @@
 
 	fg_i2c_pins: fg-i2c-pins {
 		samsung,pins = "gpj3-3", "gpj3-4";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	cmc_i2c_pins: cmc-i2c-pins {
+		samsung,pins = "mp04-5", "mp04-6";
 		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
 		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
 	};

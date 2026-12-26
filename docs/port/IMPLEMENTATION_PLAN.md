@@ -113,6 +113,9 @@ look for that line in `dmesg` first.
 `/dev/fb0` and touch coordinates stay the panel's, and they match each other. A program that draws has to turn both.
 To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 180°).
 
+**Backlight**: `/sys/class/backlight/cmc623/`: `brightness` 0-80 (80 is the most Samsung's kernel uses on this panel), `bl_power` 4 is off,
+0 is on with the old brightness. The bootloader leaves 28, and a kexec keeps the level. Off saves ~0.1 A at 28.
+
 `build.sh` prints `NOT SET` for any wanted config option that didn't survive.
 
 ## Hardware: what is known
@@ -139,6 +142,10 @@ To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 1
 - Touch: mXT224, I2C 0x4a on `i2c2`, interrupt gpj0-5 (level low), power gph2-1 (`GPIO_TOUCH_EN_REV06`; gpj1-3 has the same
   name for older boards). It has Samsung's settings in its own memory (1024x600, key row Menu, Home, Back, Search): the driver
   only reads them, so "maxtouch.cfg failed" in `dmesg` is normal. No reset pin.
+- CMC623 (image processor, makes the backlight PWM): I2C on mp04-5/mp04-6, 0x38, registers 16 bits, high byte first (`p1regs ... w`
+  prints them swapped). Backlight: register 0 = 0 (bank), 0xb4 = 0x4000 + duty * 16, 0x28 = 0 (takes effect).
+  Its pins sleep, enable, reset, shutdown, bypass are gpc1-0 to 4, all high from the bootloader, not described. Panel type: VA (stock log).
+- Panel and backlight power: `GPIO_LCD_LDO_EN` gpj2-6, `GPIO_LVDS_SHDN` mp05-4 (`s3cfb_lms700jf.c`), not described, on from the bootloader.
 - Buttons, active low: power gph2-6, volume up gph3-0, down gph3-1 (aries has up on gph3-2).
   Light behind the touch keys: gpd0-0 (`KEYLED_EN`), not described yet.
 - Storage controllers: `sdhci0` eMMC (`mmcblk0`), `sdhci2` SD slot (`mmcblk2`, tested), `sdhci3` Wi-Fi (`mmc3`).
