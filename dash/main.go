@@ -86,7 +86,7 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("home", Header{Now: d.Now, Screen: screenHome}); err != nil {
 		return err
 	}
-	drawSettings(body, Settings{.56, Night{true, 23 * 60, 7 * 60}, 1}, -1)
+	drawSettings(body, Settings{.56, true, true, Night{true, 23 * 60, 7 * 60}, 1}, -1)
 	if err := save("settings", Header{Now: d.Now, Screen: screenSettings}); err != nil {
 		return err
 	}
@@ -200,6 +200,20 @@ func run(g *Grafana, address string, screen int) {
 	if err != nil {
 		log.Print(nightFile, ": ", err)
 	}
+	auto, err := readAuto(autoFile)
+	if err != nil {
+		log.Print(autoFile, ": ", err)
+	}
+	sensor := findSensor("")
+	if sensor == "" || brightness < 0 {
+		auto.on = false
+	}
+	var sensing atomic.Bool
+	sensing.Store(auto.on)
+	lux := make(chan float64)
+	if sensor != "" {
+		go sense(sensor, &sensing, lux)
+	}
 
 	var (
 		pics      [][]uint32 // the dashboard's pages
@@ -215,7 +229,10 @@ func run(g *Grafana, address string, screen int) {
 		from      Touch
 		pressed   = -1 // the tile or button under the finger
 		dragging  bool // the brightness
-		drawing   bool // on the Touch screen
+		room      Room
+		want      = brightness // automatic: where the brightness is going
+		steppedAt time.Time    // zero: it is there
+		drawing   bool         // on the Touch screen
 		drawn     Touch
 		fromPos   float64
 		speed     float64 // pixels per second
@@ -247,7 +264,7 @@ func run(g *Grafana, address string, screen int) {
 		case screen == screenHome:
 			drawHome(body, pressed)
 		case screen == screenSettings:
-			drawSettings(body, Settings{brightness, night, sure}, pressed)
+			drawSettings(body, Settings{brightness, auto.on, sensor != "", night, sure}, pressed)
 		case screen == screenTouch:
 			drawTouch(body, pressed)
 		case screen == screenCamera:
@@ -275,11 +292,16 @@ func run(g *Grafana, address string, screen int) {
 			show()
 		}
 	}
-	setLight := func(x int) {
-		if b := sliderAt(x); b != brightness {
-			brightness = b
+	setLight := func(b float64) {
+		if b == brightness {
+			return
+		}
+		if levelOf(b, light.highest) != levelOf(brightness, light.highest) {
 			light.set(b)
-			drawBrightness(body, b) // only this card, to keep up with the finger
+		}
+		if brightness = b; screen == screenSettings && !leaving {
+			// only this card, to keep up with the finger
+			drawBrightness(body, Settings{brightness: b, auto: auto.on, sensor: sensor != ""}, pressed == len(settingsButtons())-1)
 			body.turnedPart(bodyPic, brightnessCard)
 			copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
 		}
@@ -295,10 +317,19 @@ func run(g *Grafana, address string, screen int) {
 	drop := func() { // the slider is let go
 		if dragging {
 			dragging = false
-			level := levelOf(brightness, light.highest)
+			want = brightness
+			if auto.on && room.known {
+				auto.curve = auto.curve.taught(room.lux, brightness)
+			}
+			level, a := levelOf(brightness, light.highest), auto
 			go func() { // the card can take a while
 				if err := keep(levelFile, level); err != nil {
 					log.Print(err)
+				}
+				if a.on {
+					if err := keep(autoFile, a); err != nil {
+						log.Print(err)
+					}
 				}
 			}()
 		}
@@ -361,7 +392,7 @@ func run(g *Grafana, address string, screen int) {
 	}
 	settle := func(i int) { // a button of the settings was tapped
 		pressed = -1
-		t, n, o := inCard(i)
+		t, n, o, a := inCard(i)
 		if o >= 0 && o == sure {
 			leaving, sure = true, -1
 			log.Print(powerButton[o].now)
@@ -380,6 +411,19 @@ func run(g *Grafana, address string, screen int) {
 			night = night.tapped(n)
 			if err := keep(nightFile, night); err != nil {
 				log.Print(err)
+			}
+		}
+		if a && sensor != "" && brightness >= 0 {
+			auto.on = !auto.on
+			room, want, steppedAt = Room{}, brightness, time.Time{}
+			sensing.Store(auto.on)
+			if err := keep(autoFile, auto); err != nil {
+				log.Print(err)
+			}
+			if !auto.on { // it stays as bright as it is now
+				if err := keep(levelFile, levelOf(brightness, light.highest)); err != nil {
+					log.Print(err)
+				}
 			}
 		}
 		show()
@@ -412,6 +456,15 @@ func run(g *Grafana, address string, screen int) {
 		if sliding {
 			frame = time.After(4 * time.Millisecond)
 		}
+		var step <-chan time.Time
+		if want != brightness && !dragging && !sliding {
+			if steppedAt.IsZero() {
+				steppedAt = time.Now()
+			}
+			step = time.After(40 * time.Millisecond)
+		} else {
+			steppedAt = time.Time{}
+		}
 		select {
 		case <-stop:
 			keyLight.set(false)
@@ -431,6 +484,17 @@ func run(g *Grafana, address string, screen int) {
 			if screen == screenCamera && !down && time.Since(used) > cameraWait {
 				open(screenHome)
 			}
+		case l := <-lux:
+			if auto.on && room.read(l, time.Now()) && !dragging {
+				want = auto.curve.at(room.lux)
+			}
+		case <-step:
+			b := want
+			if !dark { // else nobody sees it
+				b = towards(brightness, want, min(time.Since(steppedAt), 100*time.Millisecond))
+			}
+			steppedAt = time.Now()
+			setLight(b)
 		case n := <-camera.news:
 			if n.from != camera.now { // left meanwhile. A picture was saved all the same
 				break
@@ -495,8 +559,8 @@ func run(g *Grafana, address string, screen int) {
 				case screenHome:
 					press(hit(homeTiles(), t.X, inBody))
 				case screenSettings:
-					if dragging = brightness >= 0 && image.Pt(t.X, inBody).In(brightnessCard); dragging {
-						setLight(t.X)
+					if dragging = brightness >= 0 && image.Pt(t.X, inBody).In(sliderPlace()); dragging {
+						setLight(sliderAt(t.X))
 					}
 					press(hit(settingsButtons(), t.X, inBody))
 				case screenTouch:
@@ -514,7 +578,7 @@ func run(g *Grafana, address string, screen int) {
 					press(-1)
 				}
 				if dragging {
-					setLight(t.X)
+					setLight(sliderAt(t.X))
 				}
 				if drawing {
 					sketch(path)

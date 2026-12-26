@@ -62,6 +62,7 @@ working Wi-Fi can't be reached that way: power off and on, or the cable.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
+Not flashed: build #39 (light sensor, step 32), `~/firmware/p1-linux/out/p1-build39-step32.img`.
 Flashed now: build #38 (2026-12-26, front camera), a copy is `~/firmware/p1-linux/out/p1-build38-step31.img`; the one before is
 `p1-build30-step27.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
 From #29 on, don't kexec an image older than #29: the display clock is off then, and the old `shim.S` writes to
@@ -125,6 +126,10 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
   FIMC writes the live picture into the screen's memory by itself (the framebuffer as a DMA buffer, a "compose" rectangle in it): 14 a second, ~0% CPU. So
   nothing may be drawn there meanwhile (`copyAround`), and `camera.stop` comes before the next screen is drawn. Tap to saved file: ~2-3 s.
 - Settings keep `/etc/dash-brightness` (4-80, set again at every start), `/etc/dash-turn` and `/etc/dash-night`. Turning starts the program again.
+- Automatic brightness (`light.go`, off until switched on in Settings, needs kernel #39, with an older one there is no switch): a curve from lux to brightness, in
+  `/etc/dash-auto`: `on` or `off` and the slider's place (0-1) at 0, 10, 50, 200, 1000 and 3000 lux. Moving the slider bends the curve near the present light; delete the
+  file and `pkill -x dash` to forget that. Brighter counts after 2 s, darker after 5 s, small changes not at all. The sensor is read twice a second, only while this is on.
+  To test without a lamp: `echo 215 > /tmp/raw; mount --bind /tmp/raw /sys/bus/iio/devices/iio:device0/in_illuminance_raw`, write other numbers into it, `umount` it at the end.
 - Dark at night (`night.go`, off until switched on in Settings): the whole panel is off between two times, by Grafana's clock and time zone.
   A touch or a key only wakes it; after a minute without one it goes back to the dashboard and dark. Before the first answer
   from Grafana it stays on. The file, `23:00 07:00 on`, is read only at the start: `pkill -x dash` after changing it by hand.
@@ -274,6 +279,9 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
 - Restart: watchdog. SWRESET switches the tablet off. `poweroff -f` works (0 A).
 - Reboot into download mode: the stock kernel writes REBOOT_MODE into the param partition in OneNAND
   (`drivers/misc/param/param.c`). Means writing that flash, so not without the user's OK.
+- Light sensor: BH1721, mainline's `bh1750.c` (since build #39), I2C on gpj3-0 (data) and gpj3-1 (clock), 0x23, reset gpg2-2, active low (the SD slot's card
+  detect by name, ours is gph3-4). `/sys/bus/iio/devices/iio:device0/in_illuminance_raw` x 0.83 is lux, 0.16 s a reading. No supply described: works, probably from LDO9 (always on).
+  Somewhere near the front camera. The compass (AK8973, 0x1c) is on the same bus by Samsung's code, not tried. New `i2c-gpio` buses go last in the DTS: the numbers `p1regs i2c` takes follow the order.
 - Touch: mXT224, I2C 0x4a on `i2c2`, interrupt gpj0-5 (level low), power gph2-1 (`GPIO_TOUCH_EN_REV06`; gpj1-3 has the same
   name for older boards). It has Samsung's settings in its own memory (1024x600, key row Menu, Home, Back, Search): the driver
   only reads them, so "maxtouch.cfg failed" in `dmesg` is normal. No reset pin.

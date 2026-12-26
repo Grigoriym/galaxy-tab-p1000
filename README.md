@@ -20,7 +20,8 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 | Restart, switch off | yes |
 | Trying a kernel without flashing | yes, with kexec over USB or Wi-Fi |
 | Front camera | yes: live picture and photos in 1280x960, 15 pictures per second |
-| Sound, Bluetooth, sensors, back camera, 3G modem, GPU | not done |
+| Light sensor | yes: the brightness can follow the light in the room |
+| Sound, Bluetooth, motion sensors, compass, back camera, 3G modem, GPU | not done |
 | Charging a battery | not done: this tablet runs without one |
 
 ## What is where

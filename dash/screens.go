@@ -126,26 +126,30 @@ func layoutSettings() {
 // Settings is what the screen shows
 type Settings struct {
 	brightness float64 // 0 to 1, below 0 if there is no backlight to control
+	auto       bool
+	sensor     bool // there is one for the light
 	night      Night
 	sure       int // the button that waits for a second tap, of powerButtons, -1 for none
 }
 
 // settingsButtons: those of all cards. inCard tells whose one is.
 func settingsButtons() []image.Rectangle {
-	return slices.Concat(turnButtons(), nightButtons(), powerButtons())
+	return slices.Concat(turnButtons(), nightButtons(), powerButtons(), []image.Rectangle{autoButton()})
 }
 
-func inCard(i int) (turn, night, power int) {
+func inCard(i int) (turn, night, power int, auto bool) {
 	turn, night, power = -1, -1, -1
-	n, m := len(turns), len(nightButtons())
+	n, m, o := len(turns), len(nightButtons()), len(powerButtons())
 	switch {
 	case i < 0:
 	case i < n:
 		turn = i
 	case i < n+m:
 		night = i - n
-	default:
+	case i < n+m+o:
 		power = i - n - m
+	default:
+		auto = true
 	}
 	return
 }
@@ -174,24 +178,28 @@ func turnButtons() (out []image.Rectangle) {
 }
 
 func drawSettings(p *Painter, s Settings, pressed int) {
-	turn, night, power := inCard(pressed)
+	turn, night, power, auto := inCard(pressed)
 	p.rect(p.Bounds(), background)
-	drawBrightness(p, s.brightness)
+	drawBrightness(p, s, auto)
 	drawTurns(p, turn)
 	drawNight(p, s.night, night)
 	drawOff(p, s.sure, power)
 }
 
-func drawBrightness(p *Painter, brightness float64) {
-	r := brightnessCard
+func drawBrightness(p *Painter, s Settings, pressed bool) {
+	r, brightness := brightnessCard, s.brightness
 	p.rect(r, background) // its round corners are drawn over what was there
 	p.box(r, 6, card)
 	p.text(r.Min.X+14, r.Min.Y+32, -1, 22, bright, "Brightness")
+	if brightness >= 0 && s.sensor {
+		p.text(r.Min.X+14, r.Min.Y+58, -1, 17, dim, "Automatic, by the light in the room")
+		onOff(p, autoButton(), s.auto, pressed)
+	}
 	if brightness < 0 {
 		p.text(r.Min.X+14, r.Min.Y+92, -1, 18, named["red"], "The backlight can't be controlled")
 	} else {
 		from, to := sliderEnds()
-		x, y := from+int(brightness*float64(to-from)), r.Min.Y+100
+		x, y := from+int(brightness*float64(to-from)), r.Min.Y+108
 		p.box(image.Rect(from, y-5, to, y+5), 5, gridColor)
 		if x-from >= 10 {
 			p.box(image.Rect(from, y-5, x, y+5), 5, named["blue"])

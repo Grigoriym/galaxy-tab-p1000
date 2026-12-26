@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 27 / 28 (17, 18 and 19 dropped) · **Current step:** 21 (waits for the converter)
+**Progress:** 28 / 29 (17, 18 and 19 dropped) · **Current step:** 21 (waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.

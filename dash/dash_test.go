@@ -82,11 +82,12 @@ func TestPartIsTheSameAsTheWhole(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
 		p := NewPainter(W, bodyH)
 		part, whole := make([]uint32, W*bodyH), make([]uint32, W*bodyH)
-		drawSettings(p, Settings{.2, Night{}, -1}, -1)
+		drawSettings(p, Settings{brightness: .2, sensor: true, sure: -1}, -1)
 		p.turned(part)
-		drawBrightness(p, .9)
+		now := Settings{brightness: .9, auto: true, sensor: true, sure: -1}
+		drawBrightness(p, now, false)
 		p.turnedPart(part, brightnessCard)
-		drawSettings(p, Settings{.9, Night{}, -1}, -1)
+		drawSettings(p, now, -1)
 		p.turned(whole)
 		if !slices.Equal(part, whole) {
 			t.Error("different")
@@ -134,7 +135,7 @@ func TestTouchFollowsThePicture(t *testing.T) {
 
 func TestButtonsAreOnTheScreenAndApart(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
-		for _, rs := range [][]image.Rectangle{homeTiles(), append(settingsButtons(), brightnessCard), {clearButton(), pad()}, {shutter()}} {
+		for _, rs := range [][]image.Rectangle{homeTiles(), append(settingsButtons(), sliderPlace()), {clearButton(), pad()}, {shutter()}} {
 			for i, r := range rs {
 				if !r.In(image.Rect(0, 0, W, bodyH)) || r.Dx() < 60 || r.Dy() < 60 {
 					t.Error(i, r)
@@ -200,13 +201,15 @@ func TestNight(t *testing.T) {
 
 func TestEachSettingsButtonHasItsCard(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
-		if a, b, c := inCard(-1); a != -1 || b != -1 || c != -1 {
+		if a, b, c, d := inCard(-1); a != -1 || b != -1 || c != -1 || d {
 			t.Error("none")
 		}
 		for i, r := range settingsButtons() {
-			turn, night, power := inCard(i)
+			turn, night, power, auto := inCard(i)
 			in := map[int]image.Rectangle{turn: turnCard}
-			if night >= 0 {
+			if auto {
+				in = map[int]image.Rectangle{0: brightnessCard}
+			} else if night >= 0 {
 				in = map[int]image.Rectangle{night: nightCard}
 			} else if power >= 0 {
 				in = map[int]image.Rectangle{power: powerCard}
@@ -561,5 +564,93 @@ func TestPhotoIsWrittenWhole(t *testing.T) {
 	}
 	if n, free := photosIn(filepath.Join(t.TempDir(), "none")); n != 0 || free <= 0 {
 		t.Error("no folder yet: ", n, free)
+	}
+}
+
+func TestCurve(t *testing.T) {
+	if c := usualCurve; c.at(0) != .1 || c.at(200) != .65 || c.at(9999) != 1 {
+		t.Error("not through its points")
+	}
+	for _, lux := range []float64{0, 3, 10, 49, 50, 180, 200, 700, 1000, 2999, 3000, 50000} {
+		for _, b := range []float64{0, .02, .3, .65, .99, 1} {
+			c := usualCurve.taught(lux, b)
+			if got := c.at(lux); math.Abs(got-b) > .01 {
+				t.Errorf("%v lux: %.3f, not %v", lux, got, b)
+			}
+			if !slices.IsSorted(c[:]) || c[0] < 0 || c[len(c)-1] > 1 {
+				t.Error(lux, b, c)
+			}
+			again, err := Auto{true, c}, error(nil)
+			file := filepath.Join(t.TempDir(), "auto")
+			os.WriteFile(file, []byte(again.String()+"\n"), 0o644)
+			if again, err = readAuto(file); err != nil || !again.on || math.Abs(again.curve.at(lux)-b) > .011 {
+				t.Error("read back: ", again, err)
+			}
+		}
+	}
+	if c := usualCurve.taught(1000, .5); c[0] != usualCurve[0] || c[1] != usualCurve[1] {
+		t.Error("the day changed the night: ", c)
+	}
+	file := filepath.Join(t.TempDir(), "auto")
+	if a, err := readAuto(file); err != nil || a != (Auto{false, usualCurve}) {
+		t.Error("without a file: ", a, err)
+	}
+	for _, s := range []string{"", "on", "on .1 .2 .3 .4 .5", "on .1 .2 .3 .4 .5 1.5", "on .1 .2 .3 .4 .5 NaN", "on .1 .2 .9 .4 .5 .6", "yes .1 .2 .3 .4 .5 .6"} {
+		os.WriteFile(file, []byte(s), 0o644)
+		if a, err := readAuto(file); err == nil || a.on {
+			t.Errorf("%q: %v", s, a)
+		}
+	}
+}
+
+func TestRoom(t *testing.T) {
+	var r Room
+	at := time.Date(2026, 12, 26, 20, 0, 0, 0, time.UTC)
+	// the seconds until it counts as changed, -1: not within these
+	feed := func(lux float64, seconds float64) float64 {
+		start := at
+		for at.Sub(start).Seconds() < seconds {
+			at = at.Add(500 * time.Millisecond)
+			if r.read(lux, at) {
+				return at.Sub(start).Seconds()
+			}
+		}
+		return -1
+	}
+	if feed(180, 1) != .5 || r.lux != 180 {
+		t.Error("the first one counts at once")
+	}
+	for _, c := range []struct {
+		what         string
+		lux, seconds float64
+		want         float64
+	}{{"a little more", 200, 20, -1}, {"a little less", 150, 20, -1}, {"a hand", 0, 3, -1}, {"gone", 180, 9, -1},
+		{"lamp off", 0, 9, 5.5}, {"noise in the dark", 2, 20, -1}, {"a flash", 900, 1, -1}, {"dark", 0, 9, -1}, {"lamp on", 180, 9, 2.5}, {"the sun", 3000, 9, 2.5}} {
+		if got := feed(c.lux, c.seconds); got != c.want {
+			t.Errorf("%s: %v, not %v", c.what, got, c.want)
+		} else if got > 0 && r.lux != c.lux {
+			t.Errorf("%s: %v lux", c.what, r.lux)
+		}
+	}
+	b := 1.
+	for range 200 { // 8 s
+		b = towards(b, .1, 40*time.Millisecond)
+	}
+	if b != .1 || towards(.1, .1, time.Second) != .1 || math.Abs(towards(.1, 1, 40*time.Millisecond)-.12) > 1e-9 {
+		t.Error("towards")
+	}
+}
+
+func TestSensor(t *testing.T) {
+	root := t.TempDir()
+	if findSensor(root) != "" {
+		t.Error("found one that isn't there")
+	}
+	dir := root + "/sys/bus/iio/devices/iio:device0"
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(dir+"/in_illuminance_raw", []byte("215\n"), 0o644)
+	os.WriteFile(dir+"/in_illuminance_scale", []byte("0.833333\n"), 0o644)
+	if l, err := readLux(findSensor(root)); err != nil || math.Abs(l-179.2) > .1 {
+		t.Error(l, err)
 	}
 }

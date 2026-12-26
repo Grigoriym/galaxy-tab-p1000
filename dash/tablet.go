@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -227,8 +228,12 @@ func blank(off bool) error {
 	return os.WriteFile("/sys/class/graphics/fb0/blank", []byte(n), 0)
 }
 
+var keeping sync.Mutex
+
 // keep writes a setting so that a power cut leaves the old or the new one, never half of it
 func keep(file string, what any) error {
+	keeping.Lock()
+	defer keeping.Unlock()
 	f, err := os.Create(file + ".new")
 	if err != nil {
 		return err

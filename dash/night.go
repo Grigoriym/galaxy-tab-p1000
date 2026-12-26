@@ -115,18 +115,8 @@ func drawNight(p *Painter, n Night, pressed int) {
 	p.text(r.Min.X+14, r.Min.Y+32, -1, 22, bright, "Dark at night")
 	p.text(r.Min.X+14, r.Min.Y+58, -1, 17, dim, "A touch wakes it for a minute")
 	bs := nightButtons()
-	word, c := "Off", dim
-	if n.on {
-		word, c = "On", named["blue"]
-	}
-	p.box(bs[0], 8, c)
-	in := background
-	if pressed == nightSwitch {
-		in = gridColor
-	}
-	p.box(bs[0].Inset(3), 8, in)
-	p.text((bs[0].Min.X+bs[0].Max.X)/2, bs[0].Min.Y+37, 0, 20, bright, word)
-	c = bright
+	onOff(p, bs[0], n.on, pressed == nightSwitch)
+	c := bright
 	if !n.on {
 		c = dim
 	}
@@ -167,6 +157,20 @@ func drawOff(p *Painter, sure, pressed int) {
 		}
 		button(p, b, 20, name, i == pressed)
 	}
+}
+
+func onOff(p *Painter, r image.Rectangle, on, pressed bool) {
+	word, c := "Off", dim
+	if on {
+		word, c = "On", named["blue"]
+	}
+	p.box(r, 8, c)
+	in := background
+	if pressed {
+		in = gridColor
+	}
+	p.box(r.Inset(3), 8, in)
+	p.text((r.Min.X+r.Max.X)/2, r.Min.Y+37, 0, 20, bright, word)
 }
 
 func button(p *Painter, r image.Rectangle, size int, name string, pressed bool) {

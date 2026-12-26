@@ -378,6 +378,26 @@
 			};
 		};
 	};
+
+	/* The compass (AK8973, 0x1c) is on this bus too. Last, so the others keep their numbers */
+	i2c_sensor: i2c-10 {
+		compatible = "i2c-gpio";
+		sda-gpios = <&gpj3 0 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&gpj3 1 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&sensor_i2c_pins>;
+
+		light-sensor@23 {
+			compatible = "rohm,bh1721";
+			reg = <0x23>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&light_reset_pin>;
+			reset-gpios = <&gpg2 2 GPIO_ACTIVE_LOW>;
+		};
+	};
 };
 
 &fimd {
@@ -589,6 +609,18 @@
 
 	fg_i2c_pins: fg-i2c-pins {
 		samsung,pins = "gpj3-3", "gpj3-4";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	sensor_i2c_pins: sensor-i2c-pins {
+		samsung,pins = "gpj3-0", "gpj3-1";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	light_reset_pin: light-reset-pin {
+		samsung,pins = "gpg2-2";
 		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
 		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
 	};
