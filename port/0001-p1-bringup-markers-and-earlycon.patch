@@ -215,3 +215,18 @@
 +	return 0;
 +}
 +EARLYCON_DECLARE(p1fb, p1fb_setup);
+--- a/drivers/watchdog/s3c2410_wdt.c
++++ b/drivers/watchdog/s3c2410_wdt.c
+@@ -848,7 +848,11 @@
+ 		return dev_err_probe(dev, ret, "failed to install irq (%d)\n", ret);
+ 
+ 	watchdog_set_nowayout(&wdt->wdt_device, nowayout);
+-	watchdog_set_restart_priority(&wdt->wdt_device, 128);
++	/*
++	 * P1: ahead of the s5pv210 machine restart (128). Its SWRESET leaves
++	 * the tablet switched off, the stock kernel uses the watchdog too
++	 */
++	watchdog_set_restart_priority(&wdt->wdt_device, 192);
+ 
+ 	wdt->wdt_device.bootstatus = s3c2410wdt_get_bootstatus(wdt);
+ 	wdt->wdt_device.parent = dev;

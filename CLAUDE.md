@@ -96,7 +96,7 @@ show (label data, connector) is in the Homebox entry.
 4. **First mainline boot**: minimal DTS from `s5pv210-galaxys.dts` (CPU,
    RAM, UART), busybox initramfs, a shell on the serial line.
    **State 2026-12-26: done on the screen instead of serial.** Linux 6.18.71
-   boots to our init script; no interactive shell yet (no input device).
+   boots, with a root shell over the USB cable (`port/tabsh`).
 5. **Hardware one by one**: storage, display + backlight, touch, Wi-Fi,
    charger/fuel gauge. The downstream p1 kernel's board file is the map.
 6. **Userspace and upstream**: Alpine/postmarketOS on it; DTS to mainline,

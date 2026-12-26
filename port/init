@@ -12,4 +12,15 @@ echo "  $(uname -r)  $(cat /sys/firmware/devicetree/base/model)"
 grep -E 'model name|Hardware' /proc/cpuinfo
 grep MemTotal /proc/meminfo
 echo "=================================================="
-while :; do printf '\rup %s s   ' "$(cut -d. -f1 /proc/uptime)"; sleep 1; done
+
+# A shell on the USB serial port (the PC sees /dev/ttyACM*)
+( while :; do
+	[ -c /dev/ttyGS0 ] && setsid sh -c 'stty -F /dev/ttyGS0 sane; exec sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1'
+	sleep 1
+done ) &
+
+sleep 4
+echo "--- USB"
+dmesg | grep -iE 'dwc2|hsotg|usb|phy|max8998|fsa9480|i2c|safeout|gadget|g_serial' | tail -n 18
+udc() { for u in /sys/class/udc/*; do [ -e "$u/state" ] && echo "${u##*/}: $(cat $u/state)" && return; done; echo "no USB controller"; }
+while :; do printf '\rup %s s, %s          ' "$(cut -d. -f1 /proc/uptime)" "$(udc)"; sleep 1; done

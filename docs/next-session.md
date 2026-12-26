@@ -1,7 +1,7 @@
 # Start here (written 2026-12-26)
 
 **State, 2026-12-26: mainline Linux 6.18.71 boots to our own init script on
-the tablet** and shows it on the screen (test 5). The KERNEL partition holds
+the tablet, with a root shell over the USB cable** (test 7). The KERNEL partition holds
 that test kernel, so Android does not start until the stock kernel is flashed
 back (step 5 below). Bootloader, EFS and data are untouched.
 
@@ -32,9 +32,19 @@ What the tests showed:
   is refused.
 - 5: CONFIG_ARM_S5PV210_CPUFREQ off until the PMIC is in the DTS. Boots
   cleanly: init runs at 1.1 s, 588468 kB RAM, banner and counter on screen.
-- Next (proposed 2026-12-26): USB gadget serial, for a shell from the PC.
+- 6: **USB works, root shell from the PC**: `port/tabsh 'command'` (gadget
+  0525:a4a7, ttyGS0 on the tablet, ttyACM* on the PC; ttyACM0 is another
+  device). PMIC (MAX8998) and FSA9480 answer on the downstream pins, the
+  PMIC's RTC works. Only LDO3, LDO8 and SAFEOUT1 are in the DTS. **Don't copy
+  the PMIC node from aries: P1's buck DVS GPIOs differ** (comment in the DTS).
+- `reboot -f` from the shell (2026-12-26): USB went away and did not return
+  within 45 s; it had switched off (0 A). Mainline s5pv210 restarts with
+  SWRESET, the stock kernel with the watchdog (`mach/system.h`).
+- 7: restart through the watchdog, `poweroff` through PS_HOLD. `reboot -f`
+  tested: back with a shell in ~7 s. `poweroff` not tested.
 - To do: make our kernel reboot itself into download mode, so the buttons are
-  not needed (the bootloader checks REBOOT_MODE in its parameters).
+  not needed. Samsung's kernel writes REBOOT_MODE to the param partition in
+  OneNAND (`drivers/misc/param/param.c`), so this needs OneNAND writes.
 
 ## Safety net (milestone 2)
 Recovery proven 2026-12-25: a stock kernel was flashed with Heimdall and
