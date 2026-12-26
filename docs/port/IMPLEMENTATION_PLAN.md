@@ -52,7 +52,7 @@ changing a patch, reverse the old one there first.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
-Flashed now: build #27 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build27-step13.img`
+Flashed now: build #28 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build28-step14.img`
 (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
 
 `port/tabsh --put FILE DEST` copies a file to the tablet (3 MB in 0.9 s, checked by sha256). To run something

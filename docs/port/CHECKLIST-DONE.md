@@ -102,7 +102,7 @@ Next: step 14.
 
 ## 14. ✅ Backlight (2026-12-26)
 Brightness and off/on through the CMC623, a new small driver (`port/0004-*.patch`). How to use it: plan, Backlight.
-Verified on build #28, started by kexec, not flashed (copy: `~/firmware/p1-linux/out/p1-build28-step14.img`): the user saw the steps
+Verified on build #28, started by kexec (copy: `~/firmware/p1-linux/out/p1-build28-step14.img`): the user saw the steps
 from 80 down to 1, and the same picture after off and on. The tablet's current follows: 299 mA at 0, 407 at 28, 641 at 80.
-Note: only the backlight. The display driver was split off as step 16. #27 is still the flashed one, without
-brightness control. Next: step 15 (the user's decision) or 16.
+Note: only the backlight. The display driver was split off as step 16. #28 is flashed (user's OK) and starts
+Alpine with backlight control and Wi-Fi. Next: step 15 (the user's decision) or 16.
