@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 18 / 22 (17 dropped) · **Current step:** 18 (runs by itself until 2026-12-28 19:10; 21 waits for the converter; 16 needs restarts, so after 18)
+**Progress:** 18 / 21 (17 and 18 dropped) · **Current step:** 16 (21 waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -8,7 +8,6 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
 | 16 | Real display driver | - | look at it |
-| 18 | Does it run for days | - | - |
 | 19 | ⛔ Sending the port upstream | - | decision |
 | 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
 
@@ -20,11 +19,6 @@ Split off from step 14. Today Linux draws into the picture the bootloader set up
 backlight can be switched. A real driver (FIMD through Exynos DRM, CMC623, LVDS, LMS700JF panel) could switch the
 panel itself off and on and set the display up without the bootloader. Not needed for a picture, brightness or a dark screen.
 Verify: the panel is off, then on again with the same picture; the same after a kexec.
-
-## 18. Does it run for days
-
-`dash` was tested for minutes, with one outage of 3.5 minutes made by a blocked route. Tablet and `dash` run since 2026-12-26 19:09, supply limit 2 A (turning the picture starts it again; check `uptime` and the first line of the log: a restart begins the count again). Look at its memory (29 MB at the start, 43 after an hour of use with two turns, `VmRSS` in `/proc/$(pidof dash)/status`), at `/tmp/dash.log`, and at what happens when Wi-Fi itself goes away.
-Verify: after two days the page is current and free memory isn't shrinking.
 
 ## 19. ⛔ Sending the port upstream
 
@@ -58,8 +52,8 @@ itself when the wall plug is pulled and put back.
 
 ## Backlog
 
-Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it. The two-day run and the real
-display driver came up in the same talk; they are steps 18 and 16.
+Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it. The real display driver
+came up in the same talk, it is step 16.
 
 - **Night mode**: dim or switch off the backlight at night, a touch wakes it.
 - **More in Settings** (step 22 made the page): night mode, Wi-Fi, restart, and a line with address, uptime and memory.

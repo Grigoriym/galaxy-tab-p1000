@@ -155,4 +155,7 @@ still limited to 1.2 A from the cold start test. At 2 A the same kexec and more 
 cable in, the PC supplied part of it, so the test with the cable in had passed. The first explanation (the USB disconnect without a cable) was
 wrong: that line works. What settled it: the supply showed 0 A, so off and not hung.
 Not tried: a kernel without working Wi-Fi (the tool should give up after 60 s and say what to do), and a dock connector with a charger in it.
-Next: step 18 runs by itself, 21 when the converter is here.
+Next: step 16, or 21 when the converter is here.
+
+## 18. Dropped: does it run for days (2026-12-26)
+Not a step (user): a usual check after some time, nothing waits for it and it isn't brought up as the next thing. What to look at: plan, The dashboard.
