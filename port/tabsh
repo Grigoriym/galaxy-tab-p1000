@@ -146,6 +146,7 @@ def kexec(image):
     # Off the USB bus first, so the PC sees the new kernel as a new device
     out, rc = run("[ -x /bin/p1kexec ] && (setsid sh -c 'sleep 1; "
                   "echo disconnect > /sys/class/udc/ec000000.usb/soft_connect; sleep 1; "
+                  "sync; echo u > /proc/sysrq-trigger; sleep 1; "     # Alpine's file system read-only
                   "p1kexec /tmp/k.img' >/dev/tty0 2>&1 </dev/null &)")
     if rc:
         sys.exit('the running kernel has no p1kexec ' + out)

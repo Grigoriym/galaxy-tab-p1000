@@ -16,6 +16,22 @@ grep -E 'model name|Hardware' /proc/cpuinfo
 grep MemTotal /proc/meminfo
 echo "=================================================="
 
+# Alpine, if there is a file system called tabroot (port/make-alpine.sh). Without it, or without the card, the
+# shell below. So the way out of a broken Alpine is to take the card out.
+echo "looking for tabroot"
+mkdir -p /root-new
+for i in 1 2 3 4 5; do R=$(findfs LABEL=tabroot 2>/dev/null) && break; sleep 1; done
+if [ -n "$R" ] && mount -t ext4 -o ro "$R" /root-new; then
+	if [ -x /root-new/sbin/init ]; then
+		echo "starting Alpine from $R"
+		umount /sys/kernel/debug /dev/pts
+		for m in proc sys dev; do mount --move /$m /root-new/$m; done
+		exec switch_root -c /dev/console /root-new /sbin/init
+	fi
+	umount /root-new
+fi
+echo "no system on storage, staying in RAM"
+
 # A shell on the USB serial port (the PC sees /dev/ttyACM*)
 ( while :; do
 	[ -c /dev/ttyGS0 ] && setsid sh -c 'stty -F /dev/ttyGS0 sane; exec sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1'

@@ -69,3 +69,11 @@ Note: CPU voltages come from the table in the stock zImage, not from `downstream
 the load tests alone had passed with it. To compare voltage with speed, pin the speed (`userspace`), or it changes between
 two reads. Not looked at: whether the picture flickers during speed changes. Nothing was flashed.
 Next: step 10.
+
+## 10. ✅ A real Linux system (Alpine) on storage (2026-12-26)
+Alpine 3.25.1 on the spare 1 GB SD card (user's choice; the eMMC and Android's data are untouched), put there by
+`port/make-alpine.sh`. Our initramfs starts it. Build #20 is flashed (user's OK). How to use it: plan, Alpine.
+Verified on the flashed #20: `reboot` is back in Alpine with SSH after 18 s; `apk` installed and removed a package through
+an SSH tunnel; with the card taken out, the RAM shell comes up with SSH and serial.
+Note: the first start took longer to answer on SSH, dropbear was making its other host keys. The 32 GB card isn't here
+yet: moving to it is a new run of `make-alpine.sh`. Next: step 12.

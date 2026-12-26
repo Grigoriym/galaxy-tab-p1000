@@ -8,7 +8,7 @@ drivers and the dock pins: [../port-map.md](../port-map.md).
 - Start from the sister phone (Galaxy S, `s5pv210-aries.dtsi`), take every pin, address and voltage from
   Samsung's own kernel for this tablet (`mach-p1.c`, `gpio-p1.h`), never from aries unchecked.
 - Only the KERNEL partition is written. Describe only the hardware a step needs.
-- Everything runs from RAM until step 10, so a bad test costs a flash, not data.
+- Test kernels run from RAM (kexec). The system is on the SD card; nothing writes to the eMMC.
 
 ## Switch it on
 1. Supply **4.2 V, never above**, 2 A, output off. Leads straight onto the
@@ -42,23 +42,23 @@ After the flash's reboot, replug USB or adb doesn't see the tablet.
 Not checked: Wi-Fi/sound/camera on the BOJJ2 kernel. Never flash the bootloader.
 
 ## Our kernel (`port/`, build with `port/build.sh`, ~1 min, flashes nothing)
-Linux 6.18.71 + BusyBox, runs from RAM, mounts no storage by itself (eMMC driver since step 9). Sources, toolchain,
+Linux 6.18.71 + BusyBox, runs from RAM and hands over to Alpine if the SD card has it (Alpine, below). Sources, toolchain,
 output in `~/firmware/p1-linux/`. `shim.S` runs first: turns MMU and caches
 off, paints four bands and points the display at 0x5f000000, which Linux uses
 as a simple framebuffer. build.sh applies the patches only to a clean tree: after
 changing a patch, reverse the old one there first.
 
-**Try a kernel without flashing**: `port/tabsh --kexec ~/firmware/p1-linux/out/p1-test.img`, back in ~13 s.
+**Try a kernel without flashing**: `port/tabsh --kexec ~/firmware/p1-linux/out/p1-test.img`, back in ~13 s, with Alpine ~22 s.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
-Flashed now: build #9 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build9-flashed.img`
+Flashed now: build #20 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build20-step10.img`
 (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
 
 `port/tabsh --put FILE DEST` copies a file to the tablet (3 MB in 0.9 s, checked by sha256). To run something
-after the shell answers, end with `& true`, not `&` alone: `port/tabsh '(sleep 1; reboot -f) & true'`.
+after the shell answers, end with `& true`, not `&` alone: `port/tabsh '(sleep 1; reboot -f) & true'`. In Alpine use `reboot`, not `reboot -f`: it unmounts the card first.
 
-**SSH over the same cable** (not in the flashed #9: kexec a newer build first): `ssh -F port/ssh_config tab`.
+**SSH over the same cable**, in Alpine and in the RAM shell: `ssh -F port/ssh_config tab`.
 The tablet is 172.16.42.1 and gives the PC 172.16.42.2 by DHCP, without router or DNS, so nothing is set up on
 the PC. Key login only. Copy a file: `ssh -F port/ssh_config tab 'cat > /tmp/x' < x` (no scp or sftp on the tablet).
 - The programs are Alpine packages (dropbear, `busybox-extras` for udhcpd), fetched by `port/fetch-ssh.sh`, once.
@@ -68,6 +68,18 @@ the PC. Key login only. Copy a file: `ssh -F port/ssh_config tab 'cat > /tmp/x' 
   the tablet, run it there, copy the result back as `host_ed25519`, and update `known_hosts`.
 - The PC's ModemManager holds the serial port for ~25 s after each start, looking for a modem. `tabsh` waits for
   it; `--kexec` checks over SSH first. SSH works during that time.
+
+**Alpine** (`port/make-alpine.sh`, `port/alpine-install.sh`): ext4 with the label `tabroot` on the SD card. The initramfs
+waits up to 5 s for that label and starts `/sbin/init` from it. Not found: the RAM shell, as before. So **the way out of
+a broken Alpine is to take the card out**.
+- Install a package (the tablet has no internet until Wi-Fi, so it goes through the PC):
+  `ssh -F port/ssh_config -R 8080:dl-cdn.alpinelinux.org:80 tab 'http_proxy=http://127.0.0.1:8080 apk add NAME'`.
+  Its `/etc/apk/repositories` says http for this; packages are signed.
+- New card: start the tablet without a card, put the new one in, `port/make-alpine.sh --erase-sd`. It erases the card in
+  the slot and refuses anything that isn't an SD card. Changes made by hand in Alpine are not in the script.
+- Alpine has its own copies of `p1kexec` and `p1regs` in `/bin`, made at install time: `--put` newer ones there.
+- To test the fallback without taking the card out: `tune2fs -L hidden`, kexec, and set `tabroot` again from the
+  RAM shell (in a chroot of the card, with `/dev` and `/proc` mounted).
 
 **Read chip registers** (only reads): `p1regs mem ADDR COUNT`, `p1regs i2c BUS CHIP REG COUNT [w]`, numbers in hex.
 PMIC: `p1regs i2c 3 66 0 2f`, fuel gauge: `p1regs i2c 5 36 0 30 w`. Supplies: `/sys/kernel/debug/regulator/regulator_summary`.

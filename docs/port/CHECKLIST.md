@@ -1,32 +1,18 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 10 / 15 · **Current step:** 10
+**Progress:** 11 / 15 · **Current step:** 12
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
 
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
-| 10 | ⛔ A real Linux system (Alpine) on storage | SD card | put the card in, decision |
 | 12 | Touchscreen and buttons | - | touch it |
 | 13 | Wi-Fi | - | - |
 | 14 | Backlight and display | - | look at it |
-| 15 | ⛔ What it is for, and sending the port upstream | 10, 13 | decision |
+| 15 | ⛔ What it is for, and sending the port upstream | 13 | decision |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
-
-## 10. ⛔ A real Linux system (Alpine) on storage
-
-⛔ **Gated: do not start without asking.** Where should it live? An SD card changes nothing on the
-tablet. The eMMC erases Android's data (the user doesn't need the files, 2026-12-25).
-Recommendation: SD card first (Intenso 32 GB, Class 10, ordered, about 2026-12-28).
-A spare 1 GB card is there now and may be erased (user, 2026-12-26): enough for the slot test and a basic Alpine.
-SD slot tested 2026-12-26 on build #19 with that card (932 MiB, empty FAT): seen when put in and taken out, 100 MB read
-twice with the same hash at 12 MB/s, no errors.
-To do: Alpine armv7 root, our initramfs mounts it and hands over, SSH and serial shell from it.
-Verify: boots to Alpine by itself after `reboot`, `apk` works, the initramfs shell is still
-reachable if the storage is missing.
-Booting by itself needs a new kernel in KERNEL: the flashed #9 has no storage driver. Needs the user's OK.
 
 ## 12. Touchscreen and buttons
 
