@@ -94,4 +94,4 @@ a step whose needs aren't done, don't go beyond it. A step marked ⛔ waits for 
 to a later step's question goes in the plan, it doesn't start that step.
 
 **Close a step without being asked:** run the `finalize` skill, put what was learned in the plan, check the
-docs for claims the step made false, commit to local `main` (one commit per step, no push).
+docs for claims the step made false (also `README.md`, What works: it is what strangers read), commit to local `main` (one commit per step, no push).

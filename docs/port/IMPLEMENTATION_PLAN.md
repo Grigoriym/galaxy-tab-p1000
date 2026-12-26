@@ -74,8 +74,8 @@ the PC. Key login only. Copy a file: `ssh -F port/ssh_config tab 'cat > /tmp/x' 
 - The programs are Alpine packages (dropbear, `busybox-extras` for udhcpd), fetched by `port/fetch-ssh.sh`, once.
   Alpine's `busybox-static` has no udhcpd.
 - Login key, host key and `known_hosts` are in `~/firmware/p1-linux/ssh/`, not in git, and **the image contains
-  the host's private key**. If the host key is lost: `--put` musl, libz and `dropbearkey` from `ssh/root` onto
-  the tablet, run it there, copy the result back as `host_ed25519`, and update `known_hosts`.
+  the host's private key**. If the host key is lost: make a new one with
+  the Docker line in `README.md`, Build (dropbear's format; made and compared 2026-12-26, not started with), then a new image and `known_hosts`.
 - The PC's ModemManager holds the serial port for ~25 s after each start, looking for a modem. `tabsh` waits for
   it; `--kexec` checks over SSH first. SSH works during that time.
 

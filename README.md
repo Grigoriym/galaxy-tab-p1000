@@ -57,10 +57,12 @@ There is no one-command setup. `port/build.sh` expects these in `~/firmware/p1-l
 | `initramfs/bin/busybox.static` | from Alpine's armv7 package `busybox-static` |
 | `wifi/brcmfmac4329-sdio.bin` | from linux-firmware |
 | `wifi/brcmfmac4329-sdio.txt` | `nvram_net.txt` from the tablet's own `/system/etc/wifi/` |
-| `ssh/` | made by `port/fetch-ssh.sh`, except the host key `host_ed25519` (see the reference, SSH) |
+| `ssh/` | made by `port/fetch-ssh.sh`, except the tablet's host key: see below |
 
 ```sh
 port/fetch-ssh.sh                             # once
+# once, the tablet's host key (dropbear's own format)
+docker run --rm alpine sh -c 'apk add -q dropbear >&2; dropbearkey -t ed25519 -f /k >&2; cat /k' > ~/firmware/p1-linux/ssh/host_ed25519
 port/build.sh                                 # makes out/p1-test.img, flashes nothing
 port/make-alpine.sh --erase-sd                # Alpine on the SD card in the tablet; erases that card
 dash/build.sh                                 # tests and builds in Docker

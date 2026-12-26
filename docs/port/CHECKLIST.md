@@ -41,5 +41,6 @@ itself when the wall plug is pulled and put back.
 Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it.
 
 - **More in Settings**: Wi-Fi. Uptime and memory are on the System screen since step 24.
-- **More apps** on the home screen: the user may want some, none named yet besides System (step 24) and Touch (step 25).
+- **More apps** on the home screen: **the user wants to think about these next** (2026-12-26). None named yet besides System (step 24)
+  and Touch (step 25). The converter isn't needed for them.
 - **Light behind the keys** below the screen (gpd0-0, not described yet): Home and Back work but can't be seen in the dark.
