@@ -1,0 +1,133 @@
+leds: add the light behind the touch keys of the Samsung Galaxy Tab GT-P1000
+
+diff -urN a/drivers/leds/Kconfig b/drivers/leds/Kconfig
+--- a/drivers/leds/Kconfig	2026-12-26 21:42:40.403696451 +0100
++++ b/drivers/leds/Kconfig	2026-12-26 21:42:40.416645002 +0100
+@@ -390,6 +390,14 @@
+ 	  To use a pin as gpio pca9532_type in pca9532_platform data needs to
+ 	  set to PCA9532_TYPE_GPIO.
+ 
++config LEDS_P1_KEYS
++	tristate "Touch key light of the Samsung Galaxy Tab GT-P1000"
++	depends on LEDS_CLASS && OF
++	depends on GPIOLIB || COMPILE_TEST
++	help
++	  The light behind the four touch keys below the screen. Its LED driver
++	  chip is told the brightness by counted pulses on one pin.
++
+ config LEDS_GPIO
+ 	tristate "LED Support for GPIO connected LEDs"
+ 	depends on LEDS_CLASS
+diff -urN a/drivers/leds/leds-p1-keys.c b/drivers/leds/leds-p1-keys.c
+--- a/drivers/leds/leds-p1-keys.c	1970-01-01 01:00:00.000000000 +0100
++++ b/drivers/leds/leds-p1-keys.c	2026-12-26 21:42:40.404764481 +0100
+@@ -0,0 +1,98 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Light behind the touch keys of the Samsung Galaxy Tab GT-P1000.
++ *
++ * The LED driver chip has one control pin and counts its rising edges: 17 and
++ * more pick a register, 1 to 16 are the value for it, and a pause ends each
++ * number. Low for longer switches it off. Which chip it is isn't known, the
++ * numbers are those Samsung's kernel sends (qt602240.c, touch_led_on()).
++ */
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/irqflags.h>
++#include <linux/leds.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/platform_device.h>
++
++#define REG_MAX_CURRENT		20
++#define MAX_CURRENT_LOW		4	/* the LEDs only work in the low current mode */
++#define REG_LOW_CURRENT		21
++
++struct p1_keys {
++	struct led_classdev led;
++	struct gpio_desc *ctrl;
++};
++
++/* According to Samsung's comments 0.5 and 2 mA */
++static const u8 p1_keys_current[] = { 2, 4 };
++
++static void p1_keys_send(struct p1_keys *keys, unsigned int edges)
++{
++	unsigned long flags;
++
++	/* A pause in the middle would end the number too early */
++	local_irq_save(flags);
++	while (edges--) {
++		gpiod_set_value(keys->ctrl, 0);
++		udelay(2);
++		gpiod_set_value(keys->ctrl, 1);
++		udelay(2);
++	}
++	local_irq_restore(flags);
++	usleep_range(1000, 1500);
++}
++
++static int p1_keys_set(struct led_classdev *led, enum led_brightness brightness)
++{
++	struct p1_keys *keys = container_of(led, struct p1_keys, led);
++
++	if (!brightness) {
++		gpiod_set_value(keys->ctrl, 0);
++		usleep_range(1000, 1500);
++		return 0;
++	}
++	p1_keys_send(keys, 16);
++	p1_keys_send(keys, REG_MAX_CURRENT);
++	p1_keys_send(keys, MAX_CURRENT_LOW);
++	p1_keys_send(keys, REG_LOW_CURRENT);
++	p1_keys_send(keys, p1_keys_current[brightness - 1]);
++	return 0;
++}
++
++static int p1_keys_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct p1_keys *keys;
++
++	keys = devm_kzalloc(dev, sizeof(*keys), GFP_KERNEL);
++	if (!keys)
++		return -ENOMEM;
++
++	keys->ctrl = devm_gpiod_get(dev, "ctrl", GPIOD_OUT_LOW);
++	if (IS_ERR(keys->ctrl))
++		return dev_err_probe(dev, PTR_ERR(keys->ctrl), "control pin\n");
++
++	keys->led.name = "button-backlight";
++	keys->led.max_brightness = ARRAY_SIZE(p1_keys_current);
++	keys->led.brightness_set_blocking = p1_keys_set;
++	return devm_led_classdev_register(dev, &keys->led);
++}
++
++static const struct of_device_id p1_keys_of_match[] = {
++	{ .compatible = "samsung,p1-key-light" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, p1_keys_of_match);
++
++static struct platform_driver p1_keys_driver = {
++	.driver = {
++		.name = "leds-p1-keys",
++		.of_match_table = p1_keys_of_match,
++	},
++	.probe = p1_keys_probe,
++};
++module_platform_driver(p1_keys_driver);
++
++MODULE_DESCRIPTION("Samsung Galaxy Tab GT-P1000 touch key light");
++MODULE_LICENSE("GPL");
+diff -urN a/drivers/leds/Makefile b/drivers/leds/Makefile
+--- a/drivers/leds/Makefile	2026-12-26 21:42:40.403725940 +0100
++++ b/drivers/leds/Makefile	2026-12-26 21:42:40.416734602 +0100
+@@ -31,6 +31,7 @@
+ obj-$(CONFIG_LEDS_DA903X)		+= leds-da903x.o
+ obj-$(CONFIG_LEDS_DA9052)		+= leds-da9052.o
+ obj-$(CONFIG_LEDS_GPIO)			+= leds-gpio.o
++obj-$(CONFIG_LEDS_P1_KEYS)		+= leds-p1-keys.o
+ obj-$(CONFIG_LEDS_GPIO_REGISTER)	+= leds-gpio-register.o
+ obj-$(CONFIG_LEDS_HP6XX)		+= leds-hp6xx.o
+ obj-$(CONFIG_LEDS_INTEL_SS4200)		+= leds-ss4200.o

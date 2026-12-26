@@ -460,3 +460,29 @@ func TestStrokeGoesWhereTheFingerWas(t *testing.T) {
 		}
 	})
 }
+
+func TestKeyLight(t *testing.T) {
+	dir := t.TempDir()
+	openKeyLight(dir).set(true) // no light there: nothing happens
+	if files, _ := os.ReadDir(dir); len(files) != 0 {
+		t.Fatal("wrote without a light: ", files)
+	}
+	level := dir + "/brightness"
+	os.WriteFile(dir+"/max_brightness", []byte("2\n"), 0o644)
+	os.WriteFile(level, []byte("2\n"), 0o644)
+	is := func(want string) {
+		t.Helper()
+		if b, _ := os.ReadFile(level); string(b) != want {
+			t.Fatalf("%q, not %q", b, want)
+		}
+	}
+	k := openKeyLight(dir)
+	is("0")
+	k.set(true)
+	is("2")
+	os.WriteFile(level, []byte("untouched"), 0o644)
+	k.set(true)
+	is("untouched")
+	k.set(false)
+	is("0")
+}

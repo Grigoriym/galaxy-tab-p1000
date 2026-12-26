@@ -191,6 +191,7 @@ func run(g *Grafana, address string, screen int) {
 		log.Print("screen on: ", err)
 	}
 	light, brightness := openBacklight()
+	keyLight := openKeyLight("/sys/class/leds/button-backlight")
 	night, err := readNight(nightFile)
 	if err != nil {
 		log.Print(nightFile, ": ", err)
@@ -376,6 +377,7 @@ func run(g *Grafana, address string, screen int) {
 		}
 		select {
 		case <-stop:
+			keyLight.set(false)
 			if dark {
 				blank(false)
 			}
@@ -509,6 +511,7 @@ func run(g *Grafana, address string, screen int) {
 			refreshHeader()
 		}
 		sleep()
+		keyLight.set(!dark && !leaving && (down || time.Since(used) < keyLightWait))
 	}
 }
 

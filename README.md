@@ -12,7 +12,7 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 |---|---|
 | Boot | from the tablet's own bootloader, unchanged; only the kernel partition is written |
 | Screen, backlight | yes, with our own panel driver (CMC623 + LVDS panel) |
-| Touchscreen, touch keys, buttons | yes; the light behind the touch keys not yet |
+| Touchscreen, touch keys and the light behind them, buttons | yes |
 | Wi-Fi (BCM4329) | yes, 2.4 GHz |
 | SD card, eMMC | yes; the system runs from the SD card, the eMMC is only read |
 | USB | serial console and network over the dock cable, SSH |

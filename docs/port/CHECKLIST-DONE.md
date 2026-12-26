@@ -212,3 +212,13 @@ Next: step 21 when the converter is here. 19 waits for the user's decision; the 
 The user's decision: the port was made with AI and people there mostly don't want that. postmarketOS forbids it; the Linux kernel allows it
 with an `Assisted-by:` line and a person who signs off and answers for the code. Instead this repository gets public.
 Next: step 21 when the converter is here; the rest is in the backlog.
+
+## 27. ✅ Light behind the keys (2026-12-26)
+From the backlog, picked by the user. Own small driver (`port/0006-touch-key-light.patch`), switched by `dash/`. Build #30 is flashed (user's OK,
+copy `~/firmware/p1-linux/out/p1-build30-step27.img`). How it works: plan, Light behind the keys.
+Verified: the user saw the keys light up (build #30 by kexec). Read back on the tablet with synthetic taps: on at the tap, off about 10 s later, the
+same after the flash; with a night set for the test, panel and light dark after a minute and both back at a tap. Dashboard complete 14 s after the start.
+Note: the backlog had it as a plain pin. It isn't: Samsung's code sends counted pulses, so mainline's `leds-gpio` wouldn't do. For the test of the
+dark, nobody may touch the tablet for a minute: the first run was spoiled by a touch that wasn't the script's, found by logging the touch events.
+Not tried: the dimmer level by eye.
+Next: step 28 (camera), or 21 when the converter is here.

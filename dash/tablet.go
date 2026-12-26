@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -173,6 +174,47 @@ func openBacklight() (b Backlight, brightness float64) {
 func (b Backlight) set(brightness float64) {
 	if err := os.WriteFile(b.dir+"/brightness", []byte(strconv.Itoa(levelOf(brightness, b.highest))), 0); err != nil {
 		log.Print(err)
+	}
+}
+
+// KeyLight is the light behind the keys below the screen, which can't be seen in the dark without it
+type KeyLight struct {
+	file string // "": none, as with a kernel older than build #30
+	full string
+	lit  bool
+}
+
+const keyLightWait = 10 * time.Second // after the last touch
+
+func openKeyLight(dir string) *KeyLight {
+	n, err := number(dir + "/max_brightness")
+	if err != nil {
+		log.Print("no light behind the keys: ", err)
+		return &KeyLight{}
+	}
+	k := &KeyLight{file: dir + "/brightness", full: strconv.Itoa(n)}
+	k.write("0") // the program before this one may have left it on
+	return k
+}
+
+func (k *KeyLight) write(level string) {
+	if k.file == "" {
+		return
+	}
+	if err := os.WriteFile(k.file, []byte(level), 0); err != nil {
+		log.Print("light behind the keys: ", err)
+	}
+}
+
+// set is called all the time and writes only what changes
+func (k *KeyLight) set(lit bool) {
+	if lit == k.lit {
+		return
+	}
+	if k.lit = lit; lit {
+		k.write(k.full)
+	} else {
+		k.write("0")
 	}
 }
 

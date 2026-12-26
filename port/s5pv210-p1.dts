@@ -107,6 +107,14 @@
 		pinctrl-0 = <&wlan_en>;
 	};
 
+	/* KEYLED_EN: not a switch, the LED driver chip counts its pulses */
+	key-light {
+		compatible = "samsung,p1-key-light";
+		ctrl-gpios = <&gpd0 0 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&key_light_pin>;
+	};
+
 	gpio-keys {
 		compatible = "gpio-keys";
 		pinctrl-names = "default";
@@ -442,6 +450,12 @@
 
 	button_pins: button-pins {
 		samsung,pins = "gph2-6", "gph3-0", "gph3-1";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	key_light_pin: key-light-pins {
+		samsung,pins = "gpd0-0";
 		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
 		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
 	};

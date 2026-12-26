@@ -13,6 +13,7 @@ grep -q 'ALIAS(DOUT_DMC0, NULL, "sclk_dmc0")' "$K/drivers/clk/samsung/clk-s5pv21
 [ -f "$K/drivers/gpu/drm/panel/panel-samsung-cmc623.c" ] || patch -d "$K" -p1 < "$P/0004-cmc623-panel.patch"
 grep -q has_mdnie_path "$K/drivers/gpu/drm/exynos/exynos_drm_fimd.c" ||
 	patch -d "$K" -p1 < "$P/0005-s5pv210-fimd-bypass-mdnie.patch"
+[ -f "$K/drivers/leds/leds-p1-keys.c" ] || patch -d "$K" -p1 < "$P/0006-touch-key-light.patch"
 cp "$P/s5pv210-p1.dts" "$K/arch/arm/boot/dts/samsung/"
 make -s -C "$K" O="$O" INSTALL_HDR_PATH="$O/uapi" headers_install
 for t in p1kexec p1onenand p1regs; do

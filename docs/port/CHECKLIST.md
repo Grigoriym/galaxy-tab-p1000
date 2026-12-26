@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 22 / 23 (17, 18 and 19 dropped) · **Current step:** 21, waits for the converter
+**Progress:** 23 / 25 (17, 18 and 19 dropped) · **Current step:** 28 (21 waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -8,6 +8,7 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
 | 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
+| 28 | Camera | | look at the pictures |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
 
@@ -36,6 +37,16 @@ charging circuit get along? 5. Pull the plug and put it back. 6. Build it in, in
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; it starts by
 itself when the wall plug is pulled and put back.
 
+## 28. Camera
+
+Picked by the user (2026-12-26). Possible, but no small step: mainline has the processor's camera interface (`exynos4-is`, FIMC, also for the
+S5PV210) but no driver for either of the chips; both would be written from Samsung's.
+- Front: S5K6AAFX, I2C 0x3c, standby gpb-0, reset gpb-2, LDO11, 12, 13. Back: ISX005, I2C 0x1a, enable gpj1-2, reset gpj1-5, LDO11, 13, 14, 15,
+  with autofocus. Samsung's kernel also has a S5K5CCGX in the same place: which one is in ours isn't known.
+- Both: i2c-0, parallel camera port A, 24 MHz clock on gpe1-3, 8-bit UYVY, both chips make the finished picture themselves.
+- LDO14's voltage has to be settled before the back camera gets power (plan, Hardware). So the front one first: read its ID over I2C, then one
+  picture into a file, then an app in `dash/`.
+
 ## Backlog
 
 Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it.
@@ -43,4 +54,3 @@ Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when th
 - **More in Settings**: Wi-Fi. Uptime and memory are on the System screen since step 24.
 - **More apps** on the home screen: **the user wants to think about these next** (2026-12-26). None named yet besides System (step 24)
   and Touch (step 25). The converter isn't needed for them.
-- **Light behind the keys** below the screen (gpd0-0, not described yet): Home and Back work but can't be seen in the dark.

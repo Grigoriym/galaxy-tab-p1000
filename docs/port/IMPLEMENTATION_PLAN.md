@@ -60,8 +60,8 @@ working Wi-Fi can't be reached that way: power off and on, or the cable.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
-Flashed now: build #29 (2026-12-26, the real display driver), a copy is `~/firmware/p1-linux/out/p1-build29-step16.img`; the one before is
-`p1-build28-step14.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
+Flashed now: build #30 (2026-12-26, light behind the keys), a copy is `~/firmware/p1-linux/out/p1-build30-step27.img`; the one before is
+`p1-build29-step16.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
 From #29 on, don't kexec an image older than #29: the display clock is off then, and the old `shim.S` writes to
 the display controller without switching it on (would probably hang, not tried).
 
@@ -120,6 +120,8 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - Dark at night (`night.go`, off until switched on in Settings): the whole panel is off between two times, by Grafana's clock and time zone.
   A touch or a key only wakes it; after a minute without one it goes back to the dashboard and dark. Before the first answer
   from Grafana it stays on. The file, `23:00 07:00 on`, is read only at the start: `pkill -x dash` after changing it by hand.
+- Light behind the keys (`KeyLight` in `tablet.go`): on at any touch or key, off 10 s after the last one and whenever the panel is dark. Always the
+  brighter of its two levels.
 - Restart and Switch off in Settings ask once more; they run Alpine's `reboot` and `poweroff`, so the card is unmounted first.
 - Which way up: Settings, or `/etc/dash-turn` on the tablet, 0, 90, 180 or 270, then `pkill -x dash`. 270 is tall with the dock connector
   down (in use since 2026-12-26, the user confirmed it), 0 is wide with it on the right. Without the file: 0.
@@ -131,7 +133,7 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - 16 s from kernel start to a complete picture, ~6% CPU, 39 MB (the whole tablet: 81 of 572 MB). No answer for 2.5 minutes: a red
   "No answer since" at the top, the old picture stays.
 - Usual check once in a while, not a step and nothing waits for it: `uptime`, `VmRSS` in `/proc/$(pidof dash)/status` (29 MB at the start, 43
-  after an hour of use; since step 24 62 after an hour, 78 at the most; well above 85 would be a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 21:22 (step 26).
+  after an hour of use; since step 24 62 after an hour, 78 at the most; well above 85 would be a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 21:49 (step 27).
 - To test without a finger: `dash/touch.py` (taps, swipes, pictures of the screen; it writes to `/dev/input/event0` and reads `/dev/fb0`). Wait for "first complete picture" in the
   *new* log first: right after an install the old one is still there, and touches get lost.
 - Grafana's own page for comparison, on the dev PC: headless Firefox over Marionette works, headless Brave never finishes on it.
@@ -189,6 +191,9 @@ To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 1
 **Backlight**: `/sys/class/backlight/cmc623/`: `brightness` 0-80 (80 is the most Samsung's kernel uses on this panel), `bl_power` 4 is off,
 0 is on with the old brightness. The bootloader leaves 28; from #29 on it is 28 after a kexec too, until `dash` sets its own. Off saves ~0.1 A at 28.
 
+**Light behind the keys** (since build #30, `port/0006-*.patch`): `/sys/class/leds/button-backlight/brightness`, 0 off, 1 dim, 2 bright (0.5 and 2 mA
+according to Samsung's code, not measured). `dash` sets it, but only when it changes: a value written by hand stays until then.
+
 `build.sh` prints `NOT SET` for any wanted config option that didn't survive.
 
 ## Hardware: what is known
@@ -221,7 +226,8 @@ To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 1
   Its pins sleep, enable, reset, shutdown, bypass are gpc1-0 to 4, all high from the bootloader. Panel type: VA (stock log).
 - Panel and backlight power: `GPIO_LCD_LDO_EN` gpj2-6, `GPIO_LVDS_SHDN` mp05-4 (`s3cfb_lms700jf.c`), on from the bootloader.
 - Buttons, active low: power gph2-6, volume up gph3-0, down gph3-1 (aries has up on gph3-2).
-  Light behind the touch keys: gpd0-0 (`KEYLED_EN`), not described yet.
+  Light behind the touch keys: gpd0-0 (`KEYLED_EN`), no switch: an LED driver chip counts the pin's pulses (up to 16 a value, from 17 on
+  a register, 1 ms pause after each). Which chip isn't known; the numbers are from Samsung's `qt602240.c`. It only works in its low current mode.
 - Storage controllers: `sdhci0` eMMC (`mmcblk0`), `sdhci2` SD slot (`mmcblk2`, tested), `sdhci3` Wi-Fi (`mmc3`).
 - eMMC power: `GPIO_MASSMEMORY_EN` gpj1-1, on from the bootloader. EN2 (gpj4-1) is not needed for reading. Its
   voltage is unknown, so it isn't `vmmc-supply`: without a voltage the kernel logs "could not set regulator OCR"
