@@ -1,0 +1,16 @@
+ARM: dts: s5pv210: fix the bus clock input of sdhci3
+
+The number in "mmc_busclk.N" goes into the controller's SELBASECLK field. SCLK_MMCn is
+input 2 on all four controllers; with 3 the internal clock never becomes stable.
+
+--- a/arch/arm/boot/dts/samsung/s5pv210.dtsi
++++ b/arch/arm/boot/dts/samsung/s5pv210.dtsi
+@@ -397,7 +397,7 @@
+ 			reg = <0xeb300000 0x100000>;
+ 			interrupt-parent = <&vic3>;
+ 			interrupts = <2>;
+-			clock-names = "hsmmc", "mmc_busclk.0", "mmc_busclk.3";
++			clock-names = "hsmmc", "mmc_busclk.0", "mmc_busclk.2";
+ 			clocks = <&clocks CLK_HSMMC3>, <&clocks CLK_HSMMC3>,
+ 					<&clocks SCLK_MMC3>;
+ 			status = "disabled";

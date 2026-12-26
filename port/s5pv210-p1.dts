@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-/* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, inherited screen, USB, storage, touch, buttons. */
+/* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, inherited screen, USB, storage, touch, buttons, Wi-Fi. */
 /dts-v1/;
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
@@ -14,6 +14,7 @@
 	aliases {
 		mmc0 = &sdhci0;
 		mmc2 = &sdhci2;
+		mmc3 = &sdhci3;
 		serial2 = &uart2;
 	};
 
@@ -49,8 +50,17 @@
 		ranges;
 
 		framebuffer@5f000000 {
-			reg = <0x5f000000 0x400000>;
+			reg = <0x5f000000 0x300000>;
 			no-map;
+		};
+
+		/* Kernel log of the previous boot: /sys/fs/pstore */
+		ramoops@5f300000 {
+			compatible = "ramoops";
+			reg = <0x5f300000 0x100000>;
+			no-map;
+			console-size = <0x80000>;
+			record-size = <0x20000>;
 		};
 	};
 
@@ -88,6 +98,19 @@
 		enable-active-high;
 		pinctrl-names = "default";
 		pinctrl-0 = <&touch_en>;
+	};
+
+	/*
+	 * Reset and WLAN_BT_EN of the BCM4329, switched together like stock does.
+	 * gpg1-2 (GPIO_WLAN_RST) is for older boards, not connected on ours.
+	 */
+	wifi_pwrseq: wifi-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		reset-gpios = <&gpj0 0 GPIO_ACTIVE_LOW>, <&gpg3 2 GPIO_ACTIVE_LOW>;
+		post-power-on-delay-ms = <200>;
+		power-off-delay-us = <500>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&wlan_en>;
 	};
 
 	gpio-keys {
@@ -353,6 +376,26 @@
 		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
 	};
 
+	wlan_en: wlan-en-pins {
+		samsung,pins = "gpj0-0", "gpg3-2";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	/* Kept low: only wakes the chip from a sleep the driver doesn't use */
+	wlan_wake: wlan-wake-pins {
+		samsung,pins = "gpj2-5";
+		samsung,pin-function = <S5PV210_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-val = <0>;
+	};
+
+	wlan_host_wake: wlan-host-wake-pins {
+		samsung,pins = "gph2-4";
+		samsung,pin-pud = <S5PV210_PIN_PULL_DOWN>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
 	button_pins: button-pins {
 		samsung,pins = "gph2-6", "gph3-0", "gph3-1";
 		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
@@ -427,6 +470,34 @@
 	assigned-clock-rates = <0>, <50000000>;
 	assigned-clock-parents = <&clocks MOUT_MPLL>;
 	status = "okay";
+};
+
+/* Wi-Fi (BCM4329) */
+&sdhci3 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	bus-width = <4>;
+	max-frequency = <38400000>;
+	cap-sd-highspeed;
+	keep-power-in-suspend;
+	non-removable;
+	mmc-pwrseq = <&wifi_pwrseq>;
+	pinctrl-0 = <&sd3_clk &sd3_cmd &sd3_bus4 &wlan_wake>;
+	pinctrl-names = "default";
+	assigned-clocks = <&clocks MOUT_MMC3>, <&clocks SCLK_MMC3>;
+	assigned-clock-rates = <0>, <50000000>;
+	assigned-clock-parents = <&clocks MOUT_MPLL>;
+	status = "okay";
+
+	wifi@1 {
+		compatible = "brcm,bcm4329-fmac";
+		reg = <1>;
+		interrupt-parent = <&gph2>;
+		interrupts = <4 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "host-wake";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wlan_host_wake>;
+	};
 };
 
 &usbphy {

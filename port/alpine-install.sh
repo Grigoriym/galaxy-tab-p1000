@@ -29,7 +29,7 @@ rm -rf "$R"
 
 mount --bind /dev "$M/dev"
 mount -t proc proc "$M/proc"
-chroot "$M" apk add -q alpine-base e2fsprogs e2fsprogs-extra dropbear dropbear-openrc busybox-extras tzdata
+chroot "$M" apk add -q alpine-base e2fsprogs e2fsprogs-extra dropbear dropbear-openrc busybox-extras tzdata wpa_supplicant wpa_supplicant-openrc iw
 umount "$M/proc" "$M/dev"
 
 echo galaxy-tab > "$M/etc/hostname"
@@ -55,6 +55,8 @@ cat > "$M/etc/inittab" <<'F'
 # Root shell on the USB cable's serial port, without a password: for port/tabsh
 ttyGS0::respawn:-/bin/sh
 ::respawn:/bin/sh -c 'sleep 1; : > /run/udhcpd.leases; exec busybox-extras udhcpd -f /etc/udhcpd.conf'
+# Wi-Fi address, whenever there is a connection (wifi-join sets up the network)
+::respawn:/sbin/udhcpc -f -i wlan0 -t 5 -T 3 -A 10 -x hostname:galaxy-tab
 ::shutdown:/sbin/openrc shutdown
 F
 # Key login only, same host key as in the initramfs
@@ -64,10 +66,11 @@ cp /etc/host_ed25519 "$M/etc/dropbear/dropbear_ed25519_host_key"
 cp /root/.ssh/authorized_keys "$M/root/.ssh/"
 chmod 700 "$M/root/.ssh"; chmod 600 "$M/root/.ssh/authorized_keys" "$M/etc/dropbear/dropbear_ed25519_host_key"
 cp /bin/p1kexec /bin/p1regs "$M/bin/"
+install -m 755 /tmp/wifi-join "$M/usr/bin/wifi-join"
 rl() { l=$1; shift; for s; do chroot "$M" rc-update -q add "$s" "$l"; done; }
 rl sysinit devfs dmesg
 rl boot bootmisc fsck root localmount hostname hwclock networking seedrng sysctl syslog
-rl default dropbear local
+rl default dropbear local wpa_supplicant
 rl shutdown killprocs mount-ro savecache
 hwclock -w -u || echo "hwclock failed"
 df -h "$M" | tail -n 1

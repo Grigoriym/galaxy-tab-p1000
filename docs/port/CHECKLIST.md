@@ -1,24 +1,16 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 12 / 15 · **Current step:** 13
+**Progress:** 13 / 15 · **Current step:** 14
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
 
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
-| 13 | Wi-Fi | - | - |
 | 14 | Backlight and display | - | look at it |
-| 15 | ⛔ What it is for, and sending the port upstream | 13 | decision |
+| 15 | ⛔ What it is for, and sending the port upstream | - | decision |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
-
-## 13. Wi-Fi
-
-BCM4329 on `sdhci3` (gpg3), enable/reset/wake pins in `gpio-p1.h`, `brcmfmac`. Firmware and NVRAM candidates
-are in the tablet's own `/system/etc/wifi` copy (plan): not ours to publish, keep out of git.
-The user types the Wi-Fi password, it never goes in the repo.
-Verify: joins the home network, pings the Grafana host for 10 minutes, survives `reboot`.
 
 ## 14. Backlight and display
 

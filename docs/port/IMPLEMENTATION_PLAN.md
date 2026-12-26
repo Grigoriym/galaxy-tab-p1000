@@ -52,7 +52,7 @@ changing a patch, reverse the old one there first.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
-Flashed now: build #23 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build23-step12.img`
+Flashed now: build #27 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build27-step13.img`
 (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
 
 `port/tabsh --put FILE DEST` copies a file to the tablet (3 MB in 0.9 s, checked by sha256). To run something
@@ -72,7 +72,7 @@ the PC. Key login only. Copy a file: `ssh -F port/ssh_config tab 'cat > /tmp/x' 
 **Alpine** (`port/make-alpine.sh`, `port/alpine-install.sh`): ext4 with the label `tabroot` on the SD card. The initramfs
 waits up to 5 s for that label and starts `/sbin/init` from it. Not found: the RAM shell, as before. So **the way out of
 a broken Alpine is to take the card out**.
-- Install a package (the tablet has no internet until Wi-Fi, so it goes through the PC):
+- Install a package: `apk add NAME` over Wi-Fi. Without Wi-Fi, through the PC:
   `ssh -F port/ssh_config -R 8080:dl-cdn.alpinelinux.org:80 tab 'http_proxy=http://127.0.0.1:8080 apk add NAME'`.
   Its `/etc/apk/repositories` says http for this; packages are signed.
 - New card: start the tablet without a card, put the new one in, `port/make-alpine.sh --erase-sd`. It erases the card in
@@ -81,11 +81,28 @@ a broken Alpine is to take the card out**.
 - To test the fallback without taking the card out: `tune2fs -L hidden`, kexec, and set `tabroot` again from the
   RAM shell (in a chroot of the card, with `/dev` and `/proc` mounted).
 
+**Wi-Fi**: `ssh -t -F port/ssh_config tab wifi-join` asks for the network and password (2.4 GHz only with this firmware) and
+stores them on the SD card; from then on it joins at every start. `wpa_supplicant` is an OpenRC service, `udhcpc` runs from
+`/etc/inittab`. SSH works over Wi-Fi too (key only). The RAM shell has `wlan0` but nothing to join a network with.
+- Firmware and NVRAM are in `~/firmware/p1-linux/wifi/` and **in the image**, because the driver is built in and asks for them
+  before the SD card is there. Firmware: `brcmfmac4329-sdio.bin` from linux-firmware (4.220.48). NVRAM: Samsung's
+  `nvram_net.txt`, the one for board R1.2 (the `_lna`/`_nolna` ones are for R0.4).
+- MAC address: 00:90:4c:c5:34:23, the placeholder in Samsung's NVRAM file. The real one is in EFS, not read.
+
+**The log of the previous boot** is in RAM (`ramoops`, 0x5f300000): `mount -t pstore p /tmp/ps`, then `console-ramoops-0`.
+It survives a kexec; a watchdog reset was not tried.
+**Trying a kernel that may hang**: put `s3c2410_wdt.tmr_atboot=1 watchdog.open_timeout=60` in `bootargs` in the DTS. If nothing
+opens `/dev/watchdog` in a minute the tablet should restart into the flashed kernel (that part was never needed yet). When it's up:
+`exec 3>/dev/watchdog; printf V >&3; exec 3>&-`, or it restarts too.
+
 **Read chip registers** (only reads): `p1regs mem ADDR COUNT`, `p1regs i2c BUS CHIP REG COUNT [w]`, numbers in hex.
 PMIC: `p1regs i2c 3 66 0 2f`, fuel gauge: `p1regs i2c 5 36 0 30 w`. Supplies: `/sys/kernel/debug/regulator/regulator_summary`.
 
 `port/0002-*.patch` fixes a mainline bug: after a visit to 100 MHz the memory (DMC0) was refreshed 4 times too
 often, and 4 times more with each kexec. Check: `p1regs mem f0000030 1` is about 0x500 above 100 MHz.
+
+`port/0003-*.patch` fixes another: `sdhci3` was given clock input 3, which doesn't exist (all four controllers use 2). Nobody noticed
+because no mainline board uses `sdhci3`.
 
 **Interrupts after a kexec**: the old kernel leaves its GPIO interrupts on. A level one fires before its driver is there,
 and Linux then switches off the line that all banks except gph share (`irq 46: nobody cared`): the device probes fine
@@ -124,11 +141,13 @@ To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 1
   only reads them, so "maxtouch.cfg failed" in `dmesg` is normal. No reset pin.
 - Buttons, active low: power gph2-6, volume up gph3-0, down gph3-1 (aries has up on gph3-2).
   Light behind the touch keys: gpd0-0 (`KEYLED_EN`), not described yet.
-- Storage controllers: `sdhci0` eMMC (`mmcblk0`), `sdhci2` SD slot (`mmcblk2`, tested), `sdhci3` Wi-Fi.
+- Storage controllers: `sdhci0` eMMC (`mmcblk0`), `sdhci2` SD slot (`mmcblk2`, tested), `sdhci3` Wi-Fi (`mmc3`).
 - eMMC power: `GPIO_MASSMEMORY_EN` gpj1-1, on from the bootloader. EN2 (gpj4-1) is not needed for reading. Its
   voltage is unknown, so it isn't `vmmc-supply`: without a voltage the kernel logs "could not set regulator OCR"
   all the time. SD slot power: MAX8998 LDO7, 2.8 V (`vcc_vtf` in `mach-p1.c`).
-- Wi-Fi files: `~/firmware/galaxy-tab-p1000/tablet-dump/system/etc/wifi/` (`bcm4329_sta.bin`, `nvram_net*.txt`),
+- Wi-Fi/Bluetooth chip BCM4329: reset gpg3-2, enable `WLAN_BT_EN` gpj0-0 (shared with Bluetooth), wake gpj2-5 (kept low),
+  interrupt to the CPU gph2-4. `GPIO_WLAN_RST` gpg1-2 is for older boards, not connected on ours. Bluetooth reset: gpb-3.
+- Stock Wi-Fi files: `~/firmware/galaxy-tab-p1000/tablet-dump/system/etc/wifi/` (`bcm4329_sta.bin`, `nvram_net*.txt`),
   Bluetooth `system/bin/BCM4329B1_*.hcd`.
 
 ## Stock firmware on disk

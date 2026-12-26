@@ -87,3 +87,15 @@ was in the RAM shell. The first corner test, without crosses, could not tell a r
 Touch was dead after the second kexec: the old kernel's touch interrupt was still on and flooded the new one. `shim.S`
 now masks the GPIO interrupts; two kexecs in a row were fine. The console is turned by 180° (user's wish).
 #23 is flashed (user's OK) and starts Alpine from the card, with touch and buttons detected. Next: step 13.
+
+## 13. ✅ Wi-Fi (2026-12-26)
+BCM4329 on `sdhci3` with `brcmfmac`, `port/wifi-join` for the password. How to use it: plan, Wi-Fi.
+Verified on build #27, flashed (user's OK, copy: `~/firmware/p1-linux/out/p1-build27-step13.img`): joins the home network by itself
+after the flash and after `reboot`; 600 of 600 pings to the Grafana host in 10 minutes (59 ms on average, up to 285); Grafana's login page loads on the tablet.
+Note: `sdhci3` had a wrong clock input in mainline, fixed in `port/0003-*.patch`. The first kernel with the fix hung at start (commands
+to `mmc3` timing out, clock register 0x8001), started by kexec from the kernel without it. Not explained and not seen again: every
+later start was fine (4 kexecs, the first one from #23, then the flash and a `reboot`). Setting the
+controller's registers by hand from a working kernel showed the pins and the fix were right without risking another hang.
+Added on the way: the log of the previous boot in RAM. The clock is wrong after a start (2005), nothing sets it over the network yet.
+The Wi-Fi additions to `alpine-install.sh` were made by hand on this card; a fresh install with them was not run.
+Next: step 14.

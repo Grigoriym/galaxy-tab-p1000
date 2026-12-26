@@ -16,5 +16,6 @@ tab() { ssh -F "$P/ssh_config" "$@"; }
 tab tab "date -u -s '$(date -u '+%F %T')'"
 tab tab 'cat > /tmp/alpine.tar.gz' < "$A/$F"
 tab tab 'cat > /tmp/udhcpd.conf' < "$P/udhcpd.conf"
+tab tab 'cat > /tmp/wifi-join' < "$P/wifi-join"
 # The tablet has no internet: apk goes through this SSH connection. Packages are signed, so http is fine
 tab -o ExitOnForwardFailure=yes -R 8080:dl-cdn.alpinelinux.org:80 tab 'sh -s' < "$P/alpine-install.sh"

@@ -8,6 +8,8 @@ mkdir -p "$O" "$OUT"
 [ -f "$K/drivers/tty/serial/earlycon-p1fb.c" ] || patch -d "$K" -p1 < "$P/0001-p1-bringup-markers-and-earlycon.patch"
 grep -q 'ALIAS(DOUT_DMC0, NULL, "sclk_dmc0")' "$K/drivers/clk/samsung/clk-s5pv210.c" ||
 	patch -d "$K" -p1 < "$P/0002-s5pv210-sclk-dmc0-after-divider.patch"
+! grep -q 'mmc_busclk.3' "$K/arch/arm/boot/dts/samsung/s5pv210.dtsi" ||
+	patch -d "$K" -p1 < "$P/0003-s5pv210-sdhci3-bus-clock.patch"
 cp "$P/s5pv210-p1.dts" "$K/arch/arm/boot/dts/samsung/"
 make -s -C "$K" O="$O" INSTALL_HDR_PATH="$O/uapi" headers_install
 for t in p1kexec p1onenand p1regs; do
@@ -36,6 +38,11 @@ dir /etc 0755 0 0
 file /etc/passwd $P/passwd 0644 0 0
 file /etc/udhcpd.conf $P/udhcpd.conf 0644 0 0
 file /etc/host_ed25519 $W/ssh/host_ed25519 0600 0 0
+# Wi-Fi: the driver is built in and asks for these before the SD card is there. Not ours to publish
+dir /lib/firmware 0755 0 0
+dir /lib/firmware/brcm 0755 0 0
+file /lib/firmware/brcm/brcmfmac4329-sdio.bin $W/wifi/brcmfmac4329-sdio.bin 0644 0 0
+file /lib/firmware/brcm/brcmfmac4329-sdio.txt $W/wifi/brcmfmac4329-sdio.txt 0644 0 0
 dir /root 0700 0 0
 dir /root/.ssh 0700 0 0
 file /root/.ssh/authorized_keys $W/ssh/id_ed25519.pub 0600 0 0
