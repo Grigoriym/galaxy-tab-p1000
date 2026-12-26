@@ -21,11 +21,12 @@ Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step need
 tablet. The eMMC erases Android's data (the user doesn't need the files, 2026-12-25).
 Recommendation: SD card first (Intenso 32 GB, Class 10, ordered, about 2026-12-28).
 A spare 1 GB card is there now and may be erased (user, 2026-12-26): enough for the slot test and a basic Alpine.
-First test the SD slot, left over from step 9: it is described in the DTS (`sdhci2`, LDO7), but no card was ever
-in it. The card is detected when put in and taken out, shows its size, 100 MB reads without errors in `dmesg`.
-Then: Alpine armv7 root, our initramfs mounts it and hands over, SSH and serial shell from it.
+SD slot tested 2026-12-26 on build #19 with that card (932 MiB, empty FAT): seen when put in and taken out, 100 MB read
+twice with the same hash at 12 MB/s, no errors.
+To do: Alpine armv7 root, our initramfs mounts it and hands over, SSH and serial shell from it.
 Verify: boots to Alpine by itself after `reboot`, `apk` works, the initramfs shell is still
 reachable if the storage is missing.
+Booting by itself needs a new kernel in KERNEL: the flashed #9 has no storage driver. Needs the user's OK.
 
 ## 12. Touchscreen and buttons
 

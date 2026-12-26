@@ -98,7 +98,7 @@ often, and 4 times more with each kexec. Check: `p1regs mem f0000030 1` is about
 - Restart: watchdog. SWRESET switches the tablet off. `poweroff -f` works (0 A).
 - Reboot into download mode: the stock kernel writes REBOOT_MODE into the param partition in OneNAND
   (`drivers/misc/param/param.c`). Means writing that flash, so not without the user's OK.
-- Storage controllers: `sdhci0` eMMC (`mmcblk0`), `sdhci2` SD slot (will be `mmcblk2`), `sdhci3` Wi-Fi.
+- Storage controllers: `sdhci0` eMMC (`mmcblk0`), `sdhci2` SD slot (`mmcblk2`, tested), `sdhci3` Wi-Fi.
 - eMMC power: `GPIO_MASSMEMORY_EN` gpj1-1, on from the bootloader. EN2 (gpj4-1) is not needed for reading. Its
   voltage is unknown, so it isn't `vmmc-supply`: without a voltage the kernel logs "could not set regulator OCR"
   all the time. SD slot power: MAX8998 LDO7, 2.8 V (`vcc_vtf` in `mach-p1.c`).
