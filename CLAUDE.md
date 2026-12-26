@@ -74,7 +74,7 @@ show (label data, connector) is in the Homebox entry.
   be put back from download mode (USB port matters: `docs/port/IMPLEMENTATION_PLAN.md`).
 
 ## Supply and battery (settled)
-- **4.2 V, never above**, 2 A, leads straight onto the red/black wires: a breadboard in the path lost
+- **4.2 V, never above**, limit 2 A (**not less**: full load takes 1.20 A, at a 1.2 A limit it switched off, 2026-12-26), leads straight onto the red/black wires: a breadboard in the path lost
   0.5 V and it shut down at "3%". USB and supply together is fine (board 4.17 V).
 - The battery went to recycling with its plug, the wires (AWG 26) are soldered to the socket's legs.
   Printed plugs (`plug/`, v1 in `plug/archive/`) didn't give reliable contact: dropped, don't propose again.

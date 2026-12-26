@@ -11,7 +11,7 @@ drivers and the dock pins: [../port-map.md](../port-map.md).
 - Test kernels run from RAM (kexec). The system is on the SD card; nothing writes to the eMMC.
 
 ## Switch it on
-1. Supply **4.2 V, never above**, 2 A, output off. Leads straight onto the
+1. Supply **4.2 V, never above**, limit **2 A** (at 1.2 A it switches off under load), output off. Leads straight onto the
    red (+) and black (−) wires, **no breadboard** (it lost 0.5 V and the
    tablet shut down at "3%"). White wire (NTC) stays open, it runs without.
 2. Output on, hold Power. It should show 100%.
@@ -49,6 +49,8 @@ as a simple framebuffer. build.sh applies the patches only to a clean tree: afte
 changing a patch, reverse the old one there first.
 
 **Try a kernel without flashing**: `port/tabsh --kexec ~/firmware/p1-linux/out/p1-test.img`, back in ~13 s, with Alpine ~22 s.
+Over Wi-Fi, without the cable: `port/tabsh --wifi --kexec IMAGE`, back in ~23 s; it waits for SSH with another `boot_id`. A kernel without
+working Wi-Fi can't be reached that way: power off and on, or the cable.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
@@ -83,13 +85,13 @@ a broken Alpine is to take the card out**.
 
 **Wi-Fi**: `ssh -t -F port/ssh_config tab wifi-join` asks for the network and password (2.4 GHz only with this firmware) and
 stores them on the SD card; from then on it joins at every start. `wpa_supplicant` is an OpenRC service, `udhcpc` runs from
-`/etc/inittab`. SSH works over Wi-Fi too (key only): `ssh -F port/ssh_config -o HostName=<its address> -o HostKeyAlias=172.16.42.1 tab`. The RAM shell has `wlan0` but nothing to join a network with.
+`/etc/inittab`. SSH works over Wi-Fi too (key only): `ssh -F port/ssh_config tab-wifi`. Its address is in `port/ssh_config`, change it there if the router gives another. The RAM shell has `wlan0` but nothing to join a network with.
 - Firmware and NVRAM are in `~/firmware/p1-linux/wifi/` and **in the image**, because the driver is built in and asks for them
   before the SD card is there. Firmware: `brcmfmac4329-sdio.bin` from linux-firmware (4.220.48). NVRAM: Samsung's
   `nvram_net.txt`, the one for board R1.2 (the `_lna`/`_nolna` ones are for R0.4).
 - MAC address: 00:90:4c:c5:34:23, the placeholder in Samsung's NVRAM file. The real one is in EFS, not read.
 
-**The dashboard on the screen** (`dash/`): `dash/build.sh` (tests, then builds in Docker), `dash/install.sh [URL]` (puts it on the
+**The dashboard on the screen** (`dash/`): `dash/build.sh` (tests, then builds in Docker), `dash/install.sh [--wifi] [URL]` (puts it on the
 tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads the touchscreen itself. Four pages, swiped sideways.
 - It asks Grafana, without login, for the dashboard (`/api/dashboards/uid/desk`) and sends all its queries in one request
   (`/api/ds/query`) every minute. It fills in `${room:json}` itself: Grafana's server doesn't, only its page does.
@@ -125,6 +127,9 @@ It survives a kexec; a watchdog reset was not tried.
 **Trying a kernel that may hang**: put `s3c2410_wdt.tmr_atboot=1 watchdog.open_timeout=60` in `bootargs` in the DTS. If nothing
 opens `/dev/watchdog` in a minute the tablet should restart into the flashed kernel (that part was never needed yet). When it's up:
 `exec 3>/dev/watchdog; printf V >&3; exec 3>&-`, or it restarts too.
+
+**It went away: hung or off?** Look at the current on the lab supply before pressing anything: 0 A is off (power: check the limit), more is hung.
+Switching it on again loses the log in RAM.
 
 **Read chip registers** (only reads): `p1regs mem ADDR COUNT`, `p1regs i2c BUS CHIP REG COUNT [w]`, numbers in hex.
 PMIC: `p1regs i2c 3 66 0 2f`, fuel gauge: `p1regs i2c 5 36 0 30 w`. Supplies: `/sys/kernel/debug/regulator/regulator_summary`.

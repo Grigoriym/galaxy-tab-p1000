@@ -1,10 +1,12 @@
 #!/bin/bash
 # Puts out/dash (dash/build.sh) on the tablet and shows it, now and at every start, instead of the browser.
-# dash/install.sh [URL]   Leaves the tablet's settings as they are. Needs Alpine running, Wi-Fi joined, SSH over the cable. Back to the browser: port/make-kiosk.sh
+# dash/install.sh [--wifi] [URL]   Over the USB cable, or over Wi-Fi. Leaves the tablet's settings as they are. Needs Alpine running, Wi-Fi joined. Back to the browser: port/make-kiosk.sh
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd)
+HOST=tab
+[ "${1:-}" != --wifi ] || { HOST=tab-wifi; shift; }
 URL=${1:-http://192.168.0.139:34897/d/desk/home}
-tab() { ssh -F "$D/../port/ssh_config" tab "$@"; }
+tab() { ssh -F "$D/../port/ssh_config" "$HOST" "$@"; }
 tar c -C "$D" dash-start -C out dash | tab 'rm -rf /tmp/dash-new; mkdir /tmp/dash-new; tar x -C /tmp/dash-new'
 printf '%s\n' "$URL" | tab 'cat > /etc/dash-url'
 tab 'set -eu

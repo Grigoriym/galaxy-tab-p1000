@@ -145,3 +145,14 @@ Next: step 23, updating over Wi-Fi.
 
 ## 17. Dropped: a dashboard made for this screen (2026-12-26)
 Step 20 made it pointless: our program lays the same panels out for 1024x600.
+
+## 23. ✅ Update over Wi-Fi (2026-12-26)
+`dash/install.sh --wifi` and `port/tabsh --wifi --kexec IMAGE`, both through the new host `tab-wifi` in `port/ssh_config`. Nothing flashed.
+Verified with the USB cable out: a changed program put on (same sha256), three kexecs with build #28, each back after 22-24 s with another
+`boot_id`, screen read back with the complete dashboard. Then over USB: changed program and back, kexec back after 18 s.
+Note: with the cable out the tablet switched off twice, first during a kexec, then while the screen was copied over Wi-Fi. The lab supply was
+still limited to 1.2 A from the cold start test. At 2 A the same kexec and more load ran without trouble; full load peaks at 1.20 A. With the
+cable in, the PC supplied part of it, so the test with the cable in had passed. The first explanation (the USB disconnect without a cable) was
+wrong: that line works. What settled it: the supply showed 0 A, so off and not hung.
+Not tried: a kernel without working Wi-Fi (the tool should give up after 60 s and say what to do), and a dock connector with a charger in it.
+Next: step 18 runs by itself, 21 when the converter is here.

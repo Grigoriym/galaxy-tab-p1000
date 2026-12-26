@@ -1,6 +1,11 @@
-# ssh -F port/ssh_config tab
+# ssh -F port/ssh_config tab        over the USB cable
+# ssh -F port/ssh_config tab-wifi   over Wi-Fi; the address is the router's choice, look there if it doesn't answer
 Host tab
 	HostName 172.16.42.1
+Host tab-wifi
+	HostName 192.168.0.75
+	HostKeyAlias 172.16.42.1
+Host tab tab-wifi
 	User root
 	IdentityFile ~/firmware/p1-linux/ssh/id_ed25519
 	IdentitiesOnly yes
