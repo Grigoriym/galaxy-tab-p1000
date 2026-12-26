@@ -259,8 +259,8 @@ Next: step 31 (camera app), or 21 when the converter is here.
 
 ## 31. ✅ Camera app in `dash/` (2026-12-26)
 A tile on the home screen: live picture, a button that saves a photo in 1280x960. Decided by the user before starting: pictures only on the SD card, nothing but
-the app switches the camera on. How it works: plan, The dashboard on the screen. Nothing flashed: test kernel #38 by kexec, kept as
-`~/firmware/p1-linux/out/p1-build38-step31.img`. **The flashed #30 has no camera**, so after a restart the app only says that, until #38 is flashed.
+the app switches the camera on. How it works: plan, The dashboard on the screen. Tested with kernel #38 by kexec, then flashed
+(user's OK, `~/firmware/p1-linux/out/p1-build38-step31.img`): it starts by itself, dashboard complete after 14.5 s, camera works. The first flash broke off, see plan.
 Verified: the user looked at the live picture (tall) and at a photo on the PC, both right. Wide by numbers: live picture and photo each match a picture straight
 from the chip, turned as expected (correlation 1.00). 14 pictures a second, ~0% CPU for `dash`. Camera power off after leaving, after leaving within 0 to 1.5 s, in
 the middle of a photo (it was still saved) and after `kill -9`; no warnings in `dmesg`.
@@ -268,5 +268,5 @@ Note: the first try said "starting: invalid argument". Two mistakes in the drive
 after a refused start (`port/0010`). The second one hid the first: a list of modes tried one after the other looked as if none worked, and before that, with the
 errors filtered out of the output, as if all did. The live picture was a quarter turn off, which only the user's eye could tell.
 It closes by itself after two minutes without a touch.
-Not tried: the closing at night with the camera open, poor light, a start of #38 from the bootloader.
+Not tried: the closing at night with the camera open, poor light.
 Next: step 21, when the converter is here.

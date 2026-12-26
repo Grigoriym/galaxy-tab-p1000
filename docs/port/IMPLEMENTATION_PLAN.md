@@ -44,6 +44,8 @@ Flash ours:
 **Not Ubuntu's Heimdall 2.0.2**: it hangs at 0% on this bootloader (twice)
 and leaves the "phone ! PC" screen, from which a retry works. Ours is 2.0.2
 plus `docs/patches/heimdall-2.0.2-no-empty-transfers.patch`.
+If a flash breaks off (2026-12-26, hub 3-2 lost all its devices for a moment): more tries end with "Protocol initialisation failed", also after the tablet
+was gone from USB for 3 s. Switch it off, then Vol Down + Power: it shows "phone ! PC" instead of the usual picture, and the flash works from there.
 After the flash's reboot, replug USB or adb doesn't see the tablet.
 Not checked: Wi-Fi/sound/camera on the BOJJ2 kernel. Never flash the bootloader.
 
@@ -60,8 +62,8 @@ working Wi-Fi can't be reached that way: power off and on, or the cable.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
-Flashed now: build #30 (2026-12-26, light behind the keys), a copy is `~/firmware/p1-linux/out/p1-build30-step27.img`; the one before is
-`p1-build29-step16.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
+Flashed now: build #38 (2026-12-26, front camera), a copy is `~/firmware/p1-linux/out/p1-build38-step31.img`; the one before is
+`p1-build30-step27.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
 From #29 on, don't kexec an image older than #29: the display clock is off then, and the old `shim.S` writes to
 the display controller without switching it on (would probably hang, not tried).
 
@@ -228,7 +230,7 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
   On: LDO11 (2.8 V), LDO12 (1.5 V), LDO13 (2.8 V), 50 us after each; standby high, 500 us; clock, 200 us; reset high, then 100 ms before
   the first read. Off: the other way round, reset first. LDO12 is 1.5 V: a comment in `mach-p1.c` says 1.8, its table 1.5, and the old mainline
   driver wants 1.4 to 1.6 for the core.
-  **Driver** (not in the flashed #30): `port/0007-*.patch`, `s5k6aa.c` from v6.1. `/dev/video1` is the camera through FIMC.0,
+  **Driver**: `port/0007-*.patch`, `s5k6aa.c` from v6.1. `/dev/video1` is the camera through FIMC.0,
   `/dev/v4l-subdev2` the chip itself; video0 and 2 only convert pictures, video3 is FIMC.2, not linked. **Opening `/dev/video1` switches
   the camera on** and sets it up, closing it switches it off: 0.2 s for both. I2C runs at 378 kHz. Links: `media-ctl -p` (`v4l-utils`, installed
   on the card by hand).
