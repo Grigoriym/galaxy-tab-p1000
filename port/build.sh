@@ -7,12 +7,16 @@ export ARCH=arm CROSS_COMPILE=$W/toolchain/bin/arm-linux-gnueabi-
 mkdir -p "$O" "$OUT"
 [ -f "$K/drivers/tty/serial/earlycon-p1fb.c" ] || patch -d "$K" -p1 < "$P/0001-p1-bringup-markers-and-earlycon.patch"
 cp "$P/s5pv210-p1.dts" "$K/arch/arm/boot/dts/samsung/"
+make -s -C "$K" O="$O" INSTALL_HDR_PATH="$O/uapi" headers_install
+"${CROSS_COMPILE}gcc" -Os -Wall -marm -march=armv7-a -static -nostdlib -ffreestanding -fno-stack-protector \
+	-I"$O/uapi/include" -o "$OUT/p1kexec" "$P/p1kexec.c"
 cat > "$OUT/initramfs.list" <<L
 dir /bin 0755 0 0
 dir /dev 0755 0 0
 nod /dev/console 0600 0 0 c 5 1
 nod /dev/tty0 0600 0 0 c 4 0
 file /bin/busybox $W/initramfs/bin/busybox.static 0755 0 0
+file /bin/p1kexec $OUT/p1kexec 0755 0 0
 file /init $P/init 0755 0 0
 L
 cd "$K"

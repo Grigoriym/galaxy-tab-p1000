@@ -18,7 +18,7 @@ drivers and the dock pins: [../port-map.md](../port-map.md).
 3. USB cable to the PC. `adb devices` must list it (USB-Debugging is on).
    Board voltage: `adb shell cat /sys/class/power_supply/battery/batt_vol`,
    was ~4172 (mV) with USB and supply together. Much above 4250: pull USB.
-4. Download mode: tablet off, Vol Down + Power. Leave it: hold Power ~10 s.
+4. Download mode (to flash; not needed to try a kernel): tablet off, Vol Down + Power. Leave it: hold Power ~10 s.
 5. With our kernel, no adb: `port/tabsh 'uname -a'` (USB 0525:a4a7). `/dev/ttyACM0` on this PC is
    another device, `tabsh` finds the right port by itself.
 
@@ -48,6 +48,16 @@ off, paints four bands and points the display at 0x5f000000, which Linux uses
 as a simple framebuffer. build.sh applies the patch only to a clean tree: after
 changing the patch, reverse the old one there first.
 
+**Try a kernel without flashing**: `port/tabsh --kexec ~/firmware/p1-linux/out/p1-test.img`, back in ~11 s.
+It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
+The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
+one flashed, and a kernel that hangs costs a power cycle.
+Flashed now: build #9 (2026-12-26), a copy is `~/firmware/p1-linux/out/p1-build9-flashed.img`
+(`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
+
+`port/tabsh --put FILE DEST` copies a file to the tablet (3 MB in 0.9 s, checked by sha256). To run something
+after the shell answers, end with `& true`, not `&` alone: `port/tabsh '(sleep 1; reboot -f) & true'`.
+
 `build.sh` prints `NOT SET` for any wanted config option that didn't survive.
 
 ## Hardware: what is known
@@ -57,7 +67,7 @@ changing the patch, reverse the old one there first.
 - PMIC MAX8998: I2C on gpj4-0/gpj4-3, address 0x66. In the DTS now: only LDO3 (1.1 V), LDO8 (3.3 V), SAFEOUT1.
   **CPU voltage select pins: gph0-2, gph0-3 (buck 1), gph0-4 (buck 2)**; aries has gph0-3, 4, 5.
 - FSA9480: I2C on gpj2-7/gpj2-3, 0x25. On the PC's Genesys hub it reports a normal USB port (dev1 0x4).
-- Restart: watchdog. SWRESET switches the tablet off.
+- Restart: watchdog. SWRESET switches the tablet off. `poweroff -f` works (0 A).
 - Reboot into download mode: the stock kernel writes REBOOT_MODE into the param partition in OneNAND
   (`drivers/misc/param/param.c`). Means writing that flash, so not without the user's OK.
 - Storage controllers: `sdhci0` eMMC, `sdhci2` SD slot, `sdhci3` Wi-Fi (stock log and `gpio-p1.h`).

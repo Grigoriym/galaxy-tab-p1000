@@ -1,15 +1,14 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 5 / 15 · **Current step:** 6
+**Progress:** 6 / 15 · **Current step:** 7
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
 
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
-| 6 | Load test kernels without flashing (kexec) | - | 1 flash |
-| 7 | Full read-only backup of the internal flash, EFS included | - | 1 flash |
-| 8 | Network and SSH over the USB cable | - | 1 flash |
+| 7 | Full read-only backup of the internal flash, EFS included | - | - |
+| 8 | Network and SSH over the USB cable | - | - |
 | 9 | eMMC and SD card | - | maybe an SD card |
 | 10 | ⛔ A real Linux system (Alpine) on storage | 8, 9 | decision |
 | 11 | Power chip in full, fuel gauge, CPU speed | 7 | - |
@@ -18,17 +17,7 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | 14 | Backlight and display | 11 | look at it |
 | 15 | ⛔ What it is for, and sending the port upstream | 10, 13 | decision |
 
-"1 flash" = download mode with the buttons once. If step 6 works, later steps need it less.
-
-## 6. Load test kernels without flashing (kexec)
-
-Start a new kernel from the running one, sent over the USB serial port, so a test needs no
-buttons and no flash write. `CONFIG_KEXEC`, a static ARM `kexec`, and a way to send a ~3 MB file
-through `port/tabsh`. The new kernel must get the screen and USB back in a usable state (dwc2, the
-framebuffer at 0x5f000000). Also try `poweroff`, which was never tested.
-If kexec doesn't work after a fair try, write down why and go on: flashing still works.
-Verify: a kernel with a different build number (`uname -v`) boots by kexec, `port/tabsh` answers,
-and the KERNEL partition was not written.
+Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
 
 ## 7. Full read-only backup of the internal flash, EFS included
 
@@ -38,7 +27,7 @@ kernel can read the OneNAND, so no Android root is needed. Enable `onenand` in t
 read what the driver writes at probe (unlock, bad-block table) and make sure none of it reaches
 the flash. Dump the whole chip (513024 KB seen by Android), with OOB if the driver gives it.
 Keep it in `~/firmware/galaxy-tab-p1000/`, never in the repo (IMEI).
-Verify: two dumps have the same sha256; the KERNEL area contains `p1-test.img` as flashed; the
+Verify: two dumps have the same sha256; the KERNEL area contains the flashed image (plan, Our kernel); the
 bootloader area contains a recognisable Sbl.
 
 ## 8. Network and SSH over the USB cable

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Run a command on the tablet over its USB serial shell: port/tabsh 'uname -a'"""
-import glob, os, re, select, sys, termios, time, tty
+"""The tablet's root shell over USB serial.
+port/tabsh 'uname -a' [SECONDS]   run a command
+port/tabsh --put FILE DEST        copy a file to the tablet, checked by sha256
+port/tabsh --kexec IMAGE          start a kernel from port/build.sh, no flashing"""
+import glob, hashlib, os, re, select, sys, termios, time, tty
 
 def port():
     for d in glob.glob('/sys/class/tty/ttyACM*'):
@@ -9,28 +12,98 @@ def port():
                 return '/dev/' + os.path.basename(d)
         except OSError:
             pass
-    sys.exit('tablet not found on USB (0525:a4a7)')
 
-cmd, limit = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 10
-fd = os.open(port(), os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-tty.setraw(fd)
-termios.tcflush(fd, termios.TCIOFLUSH)
-# The markers are split in the command, so the echoed command doesn't match
-os.write(fd, b"\x03\n")
-time.sleep(0.3)
-os.write(fd, ("echo @@BEG''IN; " + cmd + "; echo @@EN''D $?\n").encode())
-buf, end = b'', time.time() + limit
-while time.time() < end:
-    if select.select([fd], [], [], 0.2)[0]:
-        try:
-            buf += os.read(fd, 65536)
-        except BlockingIOError:
-            continue
-        if re.search(rb'@@END \d+', buf):
-            break
-text = buf.decode(errors='replace').replace('\r', '')
-m = re.search(r'@@BEGIN\n(.*?)@@END (\d+)', text, re.S)
-if not m:
-    sys.exit('no answer; got: ' + repr(text[-500:]))
-print(m[1], end='')
-sys.exit(int(m[2]))
+def open_port():
+    p = port()
+    if not p:
+        sys.exit('tablet not found on USB (0525:a4a7)')
+    fd = os.open(p, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    tty.setraw(fd)
+    termios.tcflush(fd, termios.TCIOFLUSH)
+    return fd
+
+def read_until(fd, pattern, limit):
+    buf, end = b'', time.monotonic() + limit
+    while time.monotonic() < end:
+        if select.select([fd], [], [], 0.2)[0]:
+            try:
+                buf += os.read(fd, 65536)
+            except BlockingIOError:
+                continue
+            if re.search(pattern, buf):
+                break
+    return buf
+
+def run(cmd, limit=10, data=None):
+    """Returns (output, exit code). data is sent once the command prints @@READY"""
+    fd = open_port()
+    try:
+        # The markers are split in the command, so the echoed command doesn't match
+        os.write(fd, b"\x03\n")
+        time.sleep(0.3)
+        os.write(fd, ("echo @@BEG''IN; " + cmd + "; echo @@EN''D $?\n").encode())
+        buf = b''
+        if data is not None:
+            buf = read_until(fd, rb'@@READY', 5)
+            if b'@@READY' not in buf:
+                sys.exit('no answer; got: ' + repr(buf[-500:]))
+            end, sent = time.monotonic() + limit, 0
+            while sent < len(data):
+                if time.monotonic() > end:
+                    sys.exit(f'stuck after {sent} of {len(data)} bytes')
+                if select.select([], [fd], [], 0.2)[1]:
+                    sent += os.write(fd, data[sent:sent + 4096])
+        buf += read_until(fd, rb'@@END \d+', limit)
+    finally:
+        os.close(fd)
+    text = buf.decode(errors='replace').replace('\r', '')
+    m = re.search(r'@@BEGIN\n(.*?)@@END (\d+)', text, re.S)
+    if not m:
+        sys.exit('no answer; got: ' + repr(text[-500:]))
+    return m[1], int(m[2])
+
+def put(src, dest):
+    data = open(src, 'rb').read()
+    t = time.monotonic()
+    out, _ = run("stty raw -echo; echo @@REA''DY; head -c %d > %s; stty sane; sha256sum %s"
+                 % (len(data), dest, dest), 60, data)
+    if hashlib.sha256(data).hexdigest() not in out:
+        sys.exit('the copy is damaged: ' + out)
+    print(f'{len(data)} bytes in {time.monotonic() - t:.1f} s, sha256 ok')
+
+def kexec(image):
+    ident = 'cat /proc/sys/kernel/random/boot_id; uname -v'
+    before = run(ident)[0]
+    put(image, '/tmp/k.img')
+    # Off the USB bus first, so the PC sees the new kernel as a new device
+    out, rc = run("[ -x /bin/p1kexec ] && (setsid sh -c 'sleep 1; "
+                  "echo disconnect > /sys/class/udc/ec000000.usb/soft_connect; sleep 1; "
+                  "p1kexec /tmp/k.img' >/dev/tty0 2>&1 </dev/null &)")
+    if rc:
+        sys.exit('the running kernel has no p1kexec ' + out)
+    t, gone = time.monotonic(), False
+    while time.monotonic() - t < 45:
+        time.sleep(0.5)
+        if not port():
+            gone = True
+        elif gone:
+            time.sleep(2)       # its shell starts a moment after the port
+            after = run(ident)[0]
+            if after.split()[0] == before.split()[0]:
+                sys.exit('still the old kernel')
+            print(f'was: {before.split(chr(10))[1]}\nnow: {after.split(chr(10))[1]}'
+                  f'\nback after {time.monotonic() - t:.0f} s')
+            return
+    sys.exit('not back on USB after 45 s' if gone else 'never left USB')
+
+a = sys.argv[1:]
+if len(a) == 3 and a[0] == '--put':
+    put(a[1], a[2])
+elif len(a) == 2 and a[0] == '--kexec':
+    kexec(a[1])
+elif a and not a[0].startswith('--'):
+    out, rc = run(a[0], float(a[1]) if len(a) > 1 else 10)
+    print(out, end='')
+    sys.exit(rc)
+else:
+    sys.exit(__doc__)

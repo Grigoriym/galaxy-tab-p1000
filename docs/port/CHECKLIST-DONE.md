@@ -23,4 +23,12 @@ regulator, so it is off until step 11.
 Commit `cdeed75`. `port/tabsh 'command'` from the PC.
 Verified: shell answers, UDC `configured`; `reboot -f` is back with a new boot_id in ~7 s.
 Note: mainline's SWRESET restart switched the tablet off (0 A), so it restarts through the watchdog like
-the stock kernel. `poweroff` is built in but not tested. Next: step 6.
+the stock kernel. `poweroff` was tested in step 6. Next: step 6.
+
+## 6. ✅ Load test kernels without flashing (kexec) (2026-12-26)
+`port/tabsh --kexec IMAGE`, with our own small loader `port/p1kexec.c`.
+Verified: flashed #9 started #10 by kexec, shell answers, USB `configured`, screen clean (photo by the user).
+#10 started itself again twice. After `reboot -f` #9 was back, so KERNEL was not written.
+`poweroff -f`: 0 A, screen dark.
+Note: kexec-tools not needed; the image is loaded whole, shim included, and the shim sets the screen up
+again. One flash (#9) was needed to get `CONFIG_KEXEC` onto the tablet. Next: step 7.
