@@ -134,7 +134,7 @@ func TestTouchFollowsThePicture(t *testing.T) {
 
 func TestButtonsAreOnTheScreenAndApart(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
-		for _, rs := range [][]image.Rectangle{homeTiles(), append(settingsButtons(), brightnessCard), {clearButton(), pad()}} {
+		for _, rs := range [][]image.Rectangle{homeTiles(), append(settingsButtons(), brightnessCard), {clearButton(), pad()}, {shutter()}} {
 			for i, r := range rs {
 				if !r.In(image.Rect(0, 0, W, bodyH)) || r.Dx() < 60 || r.Dy() < 60 {
 					t.Error(i, r)
@@ -485,4 +485,81 @@ func TestKeyLight(t *testing.T) {
 	is("untouched")
 	k.set(false)
 	is("0")
+}
+
+func TestLivePictureStaysInItsPlace(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		live, strip := cameraPlaces()
+		if !live.In(image.Rect(0, 0, W, bodyH)) || live.Overlaps(strip) || !shutter().In(strip) {
+			t.Fatal(live, strip, shutter())
+		}
+		p := livePanel()
+		if p.Dx()%16 != 0 || p.Min.X%8 != 0 || p.Dy()%2 != 0 {
+			t.Error("not possible for FIMC: ", p)
+		}
+		shape := 4. / 3
+		if photoTurn()%180 != 0 {
+			shape = 3. / 4
+		}
+		if k := float64(live.Dx()) / float64(live.Dy()) / shape; math.Abs(k-1) > .025 {
+			t.Error("stretched: ", p, k)
+		}
+		x, y := spot(live.Min.X, live.Min.Y+headH)
+		if !image.Pt(x, y).In(p) || p.Size() != onPanel(live.Add(image.Pt(0, headH))).Size() {
+			t.Error("elsewhere: ", live, p)
+		}
+
+		// Everything around it as copyStrip has it, nothing inside
+		const stride, camera = panelW + 8, 0xcafe
+		pic := make([]uint32, W*bodyH)
+		for i := range pic {
+			pic[i] = uint32(i)
+		}
+		got, want := make([]uint32, stride*panelH), make([]uint32, stride*panelH)
+		copyStrip(want, stride, [][]uint32{pic}, 0)
+		for y := p.Min.Y; y < p.Max.Y; y++ {
+			for x := p.Min.X; x < p.Max.X; x++ {
+				got[y*stride+x], want[y*stride+x] = camera, camera
+			}
+		}
+		copyAround(got, stride, pic, p)
+		if !slices.Equal(got, want) {
+			t.Error("different around the live picture")
+		}
+	})
+}
+
+func TestPhotoIsWrittenWhole(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "photos", "a.jpg")
+	pic := image.NewYCbCr(image.Rect(0, 0, 64, 48), image.YCbCrSubsampleRatio420)
+	for i := range pic.Y {
+		pic.Y[i] = 200
+	}
+	for i := range pic.Cb {
+		pic.Cb[i], pic.Cr[i] = 128, 128
+	}
+	if err := savePhoto(pic, file); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	back, format, err := image.Decode(f)
+	if err != nil || format != "jpeg" || back.Bounds() != pic.Rect {
+		t.Fatal(err, format)
+	}
+	if r, _, _, _ := back.At(20, 20).RGBA(); r>>8 < 198 || r>>8 > 202 {
+		t.Error("brightness ", r>>8)
+	}
+	if s, _ := f.Stat(); s.Mode().Perm() != 0o600 {
+		t.Error("others can read it: ", s.Mode())
+	}
+	if n, free := photosIn(filepath.Dir(file)); n != 1 || free <= 0 {
+		t.Error(n, "pictures,", free, "bytes free")
+	}
+	if n, free := photosIn(filepath.Join(t.TempDir(), "none")); n != 0 || free <= 0 {
+		t.Error("no folder yet: ", n, free)
+	}
 }

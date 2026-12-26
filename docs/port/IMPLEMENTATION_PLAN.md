@@ -108,7 +108,7 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - It asks Grafana, without login, for the dashboard (`/api/dashboards/uid/desk`) and sends all its queries in one request
   (`/api/ds/query`) every minute. It fills in `${room:json}` itself: Grafana's server doesn't, only its page does.
 - It starts with the dashboard. A tap on the header, or the Home or Back key below the screen: the home screen, with tiles for
-  Dashboard, Settings, System and Touch. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`; one with
+  Dashboard, Settings, System, Touch and Camera. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`; one with
   several pages to swipe: `swiped`.
 - System: Live (power, processor, memory, Wi-Fi, the last 5 minutes), About and Log. `monitor.go` reads the values every 2 s all the time and draws
   only while the screen is open (~20% CPU then). `system.go` draws; `dash-pc -png` shows it with made-up values. No network name or addresses
@@ -116,6 +116,12 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - Log (`kernel.go`): the kernel's latest messages from `/dev/kmsg`, errors in red. MAC and IP addresses, what follows "ssid" and `user@host` become "…"
   (`private`). Redrawn only when there is a new one. Try it: `echo "<3>text" > /dev/kmsg` on the tablet, 3 is an error.
 - Touch (`scratch.go`): draws the finger's path, a dot for each report, and says where it is, in the same pixels as `dash/touch.py`.
+- Camera (`photo.go` the screen, `camera.go` the hardware; needs kernel #38, with an older one it says so): live picture, mirrored like a mirror, and a button.
+  A photo is 1280x960, upright for the way the tablet is set, not mirrored, `/root/photos/photo-DATE-TIME.jpg` on the SD card, for root only; refused below
+  50 MB free. To the PC: `dash/photos.sh [--wifi] [DIR]`. The camera has power only while this screen is open; it closes after 2 minutes without a
+  touch and when the night begins. Nothing else may switch it on (user, 2026-12-26).
+  FIMC writes the live picture into the screen's memory by itself (the framebuffer as a DMA buffer, a "compose" rectangle in it): 14 a second, ~0% CPU. So
+  nothing may be drawn there meanwhile (`copyAround`), and `camera.stop` comes before the next screen is drawn. Tap to saved file: ~2-3 s.
 - Settings keep `/etc/dash-brightness` (4-80, set again at every start), `/etc/dash-turn` and `/etc/dash-night`. Turning starts the program again.
 - Dark at night (`night.go`, off until switched on in Settings): the whole panel is off between two times, by Grafana's clock and time zone.
   A touch or a key only wakes it; after a minute without one it goes back to the dashboard and dark. Before the first answer
@@ -134,6 +140,7 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
   "No answer since" at the top, the old picture stays.
 - Usual check once in a while, not a step and nothing waits for it: `uptime`, `VmRSS` in `/proc/$(pidof dash)/status` (29 MB at the start, 43
   after an hour of use; since step 24 62 after an hour, 78 at the most; well above 85 would be a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 21:49 (step 27).
+- After a restart of the program wait with `rm /tmp/dash.log; pkill -x dash; until grep -qs "first complete" /tmp/dash.log; do sleep 1; done`.
 - To test without a finger: `dash/touch.py` (taps, swipes, pictures of the screen; it writes to `/dev/input/event0` and reads `/dev/fb0`). Wait for "first complete picture" in the
   *new* log first: right after an install the old one is still there, and touches get lost.
 - Grafana's own page for comparison, on the dev PC: headless Firefox over Marionette works, headless Brave never finishes on it.
@@ -169,6 +176,9 @@ often, and 4 times more with each kexec. Check: `p1regs mem f0000030 1` is about
 because no mainline board uses `sdhci3`.
 
 `port/0008-*.patch` fixes a third, in the camera driver (FIMC): `media-ctl -p` alone put a warning with a call trace into the log, once per boot.
+
+`port/0010-*.patch` fixes a fourth, also in FIMC: when the sensor refused to start, the device answered "Resource busy" until the next boot. So on a kernel
+before #38 one refused mode makes every later try fail, whatever it is.
 
 `port/0009-*.patch` switches power domains, which mainline doesn't do on this processor. The bootloader leaves only audio, display and the
 always-on part running (`p1regs mem e010c204 1`: 0x89), so camera (bit 5), video codec (1), GPU (2) and TV (4) have no power. The patch knows
@@ -218,7 +228,7 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
   On: LDO11 (2.8 V), LDO12 (1.5 V), LDO13 (2.8 V), 50 us after each; standby high, 500 us; clock, 200 us; reset high, then 100 ms before
   the first read. Off: the other way round, reset first. LDO12 is 1.5 V: a comment in `mach-p1.c` says 1.8, its table 1.5, and the old mainline
   driver wants 1.4 to 1.6 for the core.
-  **Driver** (since step 29, not in the flashed #30): `port/0007-*.patch`, `s5k6aa.c` from v6.1. `/dev/video1` is the camera through FIMC.0,
+  **Driver** (not in the flashed #30): `port/0007-*.patch`, `s5k6aa.c` from v6.1. `/dev/video1` is the camera through FIMC.0,
   `/dev/v4l-subdev2` the chip itself; video0 and 2 only convert pictures, video3 is FIMC.2, not linked. **Opening `/dev/video1` switches
   the camera on** and sets it up, closing it switches it off: 0.2 s for both. I2C runs at 378 kHz. Links: `media-ctl -p` (`v4l-utils`, installed
   on the card by hand).
@@ -230,9 +240,15 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
   v4l2-ctl -d /dev/video1 --set-fmt-video=width=640,height=480,pixelformat=YUYV --stream-mmap=4 --stream-skip=45 --stream-count=1 --stream-to=/tmp/s.raw
   ```
   On the PC: `ffmpeg -f rawvideo -pix_fmt yuyv422 -s 640x480 -i s.raw photo.png`. Without the crop the picture is stretched (1280x1024 into 4:3).
-  Skip the first pictures: they start black, then yellow, right after ~1 s. 14.6 pictures a second. Not mirrored, no flip needed;
-  how the tablet was held for the user's photo wasn't noted, check the turn in step 31.
-  FIMC can also give RGB (`BGR4`, the screen's format) and other sizes itself, not tried.
+  Skip the first pictures: they start black, then yellow, right after ~1 s. Not mirrored, no flip needed. Upright when the tablet is held tall
+  with the dock connector down; to the panel's memory it is a quarter turn clockwise (`cameraMount`).
+  Pictures a second, measured on #38: 14.7 at 640x480, 800x600 and 1280x960 with `@1/15`, 10.0 at 1280x960 with `@1/10`, 28.7 at 640x480 with `@1/30`.
+  1280x720 with `@1/20` is refused (error 0xb). Up to #37 everything above 640x480 was refused at 15: the driver switched binning on for slow rates, which
+  leaves 640x512 pixels, and the chip only scales down. Its error code: `echo 1 > /sys/module/s5k6aa/parameters/debug`, then `dmesg`.
+  FIMC itself gives RGB (`BGR4`, the screen's format), `YU12` for JPEG, other sizes, and turns: `rotate` is clockwise and comes first, the flips after it.
+  With a compose rectangle it can't make the picture larger than what the chip sends.
+  Photos have coloured dots along bright edges (user, 2026-12-26: fine, the camera won't be used). Not looked into; a guess is bits read wrongly,
+  the pixel clock may go up to 48 MHz here and Samsung uses 24. To try first: `PCLK_FREQ_MAX` 24 MHz, "NPvi clocks" 2.
   Its other mode (`vid-dev` in `subdev_conf_mode`, no `media-ctl` needed) looks broken in mainline: `__video_try_or_set_format()` hands `try` to
   `fimc_pipeline_try_format()`, which wants `set`, the opposite. Read in the code, not tried, not fixed.
   Test pattern (colour bars): `s5k6aafx_pattern_on` from Samsung's `s5k6aafx.h`, sent over `/dev/i2c-0` with `I2C_SLAVE_FORCE` while it streams.

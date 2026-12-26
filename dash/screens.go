@@ -14,6 +14,7 @@ const (
 	screenSettings
 	screenSystem
 	screenTouch
+	screenCamera
 	screenCount
 )
 
@@ -29,6 +30,7 @@ var apps = []app{
 	{"Settings", screenSettings, iconSettings},
 	{"System", screenSystem, iconSystem},
 	{"Touch", screenTouch, iconTouch},
+	{"Camera", screenCamera, iconCamera},
 }
 
 // swiped: the titles of a screen's pages, none if it has only one

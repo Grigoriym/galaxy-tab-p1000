@@ -111,7 +111,7 @@ func (p *Painter) fill(r image.Rectangle, c color.RGBA) {
 func (p *Painter) circle(cx, cy, radius float64, c color.RGBA) {
 	r := image.Rect(int(cx-radius)-1, int(cy-radius)-1, int(cx+radius)+2, int(cy+radius)+2)
 	p.ras.Reset(r.Dx(), r.Dy())
-	p.dot(Pt{cx - float64(r.Min.X), cy - float64(r.Min.Y)}, radius, 24)
+	p.dot(Pt{cx - float64(r.Min.X), cy - float64(r.Min.Y)}, radius, max(24, int(radius*1.5)))
 	p.fill(r, c)
 }
 

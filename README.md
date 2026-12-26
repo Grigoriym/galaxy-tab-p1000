@@ -19,7 +19,7 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 | CPU speed, power chip, fuel gauge | yes |
 | Restart, switch off | yes |
 | Trying a kernel without flashing | yes, with kexec over USB or Wi-Fi |
-| Front camera | takes pictures, 640x480 at 15 per second; no app for it yet |
+| Front camera | yes: live picture and photos in 1280x960, 15 pictures per second |
 | Sound, Bluetooth, sensors, back camera, 3G modem, GPU | not done |
 | Charging a battery | not done: this tablet runs without one |
 
@@ -28,6 +28,7 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 - [`port/`](port): device tree, kernel patches, the code that runs before the kernel (`shim.S`), build script, tools.
   Patches 2 and 3 fix mistakes in mainline's S5PV210 code and may help on other devices with that chip; patch 8 fixes a
   warning in mainline's camera driver (FIMC). Patch 9 switches on the power of the chip's camera interface, which mainline doesn't.
+  Patch 10 lets the camera interface recover when a sensor refuses to start.
 - [`dash/`](dash): the program on the screen, in Go. Draws straight to the framebuffer, no X and no browser. Reads a Grafana
   dashboard's panels; where each panel goes is fixed in `dash/pages.go`, so another dashboard needs its own layout there.
 - [`docs/port/IMPLEMENTATION_PLAN.md`](docs/port/IMPLEMENTATION_PLAN.md): **the reference**: flashing, the way back to stock,

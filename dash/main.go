@@ -101,6 +101,10 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("touch", Header{Now: d.Now, Screen: screenTouch}); err != nil {
 		return err
 	}
+	drawCamera(body, CameraView{message: "Saved", count: 12, free: 300 << 20}, -1)
+	if err := save("camera", Header{Now: d.Now, Screen: screenCamera}); err != nil {
+		return err
+	}
 	for i, title := range systemPages {
 		drawSystem(body, i, exampleSystem(), func() {})
 		if err := save("system-"+title, Header{Now: d.Now, Screen: screenSystem, Page: i}); err != nil {
@@ -227,6 +231,8 @@ func run(g *Grafana, address string, screen int) {
 		waking    bool // the finger that woke it is still down
 		used      = time.Now()
 		leaving   bool // the tablet stops
+		camera    = newCamera()
+		view      CameraView
 	)
 	now := func() time.Time {
 		if clockAt.IsZero() {
@@ -244,6 +250,13 @@ func run(g *Grafana, address string, screen int) {
 			drawSettings(body, Settings{brightness, night, sure}, pressed)
 		case screen == screenTouch:
 			drawTouch(body, pressed)
+		case screen == screenCamera:
+			drawCamera(body, view, pressed)
+			if view.live {
+				body.turned(bodyPic)
+				copyAround(fb, stride, bodyPic, livePanel())
+				return
+			}
 		case screen == screenSystem && system != nil:
 			copyStrip(fb, stride, system, int(math.Round(pos)))
 			return
@@ -292,6 +305,14 @@ func run(g *Grafana, address string, screen int) {
 	}
 	open := func(s int) {
 		drop()
+		if screen == screenCamera {
+			camera.stop() // before anything else is drawn
+		}
+		if s == screenCamera {
+			view = CameraView{}
+			view.count, view.free = photosIn(photoDir)
+			camera.start(livePanel())
+		}
 		drawing, sure = false, -1
 		left[screen] = math.Round(pos/float64(W)) * float64(W)
 		screen, pos, pressed, sliding = s, left[s], -1, false
@@ -321,6 +342,22 @@ func run(g *Grafana, address string, screen int) {
 		if h != shown {
 			header(h)
 		}
+	}
+	shoot := func() {
+		pressed = -1
+		if view.live && !view.busy {
+			if view.free >= 0 && view.free < leaveFree {
+				view.message, view.bad = "The card is full", true
+			} else {
+				t := now()
+				if t.IsZero() {
+					t = time.Now()
+				}
+				view.busy, view.message, view.bad = true, "Hold still", false
+				camera.now.shoot <- photoName(t)
+			}
+		}
+		show()
 	}
 	settle := func(i int) { // a button of the settings was tapped
 		pressed = -1
@@ -378,6 +415,7 @@ func run(g *Grafana, address string, screen int) {
 		select {
 		case <-stop:
 			keyLight.set(false)
+			camera.off()
 			if dark {
 				blank(false)
 			}
@@ -390,6 +428,28 @@ func run(g *Grafana, address string, screen int) {
 				sure = -1
 				show()
 			}
+			if screen == screenCamera && !down && time.Since(used) > cameraWait {
+				open(screenHome)
+			}
+		case n := <-camera.news:
+			if n.from != camera.now { // left meanwhile. A picture was saved all the same
+				break
+			}
+			switch {
+			case n.live:
+				view.live = true
+			case n.shot:
+				view.message = "Saving"
+			case n.saved != "":
+				view.busy, view.message = false, "Saved"
+				view.count, view.free = photosIn(photoDir)
+			case n.err != nil:
+				view.busy, view.message, view.bad = false, n.err.Error(), true
+				if n.fatal {
+					view.live = false
+				}
+			}
+			show()
 		case n := <-news:
 			if n.pics != nil {
 				if pics == nil {
@@ -445,6 +505,8 @@ func run(g *Grafana, address string, screen int) {
 						sketch(path)
 					}
 					press(hit([]image.Rectangle{clearButton()}, t.X, inBody)) // clears at once
+				case screenCamera:
+					press(hit([]image.Rectangle{shutter()}, t.X, inBody))
 				}
 			} else if down { // also when it goes up: the last moves may have been skipped above
 				if max(t.X-from.X, from.X-t.X, t.Y-from.Y, from.Y-t.Y) > 20 {
@@ -477,6 +539,8 @@ func run(g *Grafana, address string, screen int) {
 					settle(pressed)
 				} else if screen == screenTouch {
 					press(-1)
+				} else if screen == screenCamera && pressed >= 0 {
+					shoot()
 				} else if swiped(screen) != nil {
 					if at.Sub(lastTouch) > 100*time.Millisecond {
 						speed = 0

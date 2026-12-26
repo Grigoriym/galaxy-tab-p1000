@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 26 / 28 (17, 18 and 19 dropped) · **Current step:** 31 (21 waits for the converter)
+**Progress:** 27 / 28 (17, 18 and 19 dropped) · **Current step:** 21 (waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -8,7 +8,6 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
 | 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
-| 31 | Camera app in `dash/` | | look at it, touch it |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
 
@@ -37,20 +36,13 @@ charging circuit get along? 5. Pull the plug and put it back. 6. Build it in, in
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; it starts by
 itself when the wall plug is pulled and put back.
 
-## 31. Camera app in `dash/`
-
-A new entry on the home screen: live picture and a button that saves one. To settle with the user before starting: where the pictures go, and
-whether anything besides this app may switch the camera on. The camera has power only while the app is open.
-Read plan, Front camera, first. Needs kernel #37 (`~/firmware/p1-linux/out/p1-build37-step30.img`) or newer; to stay it has to be flashed, the user's OK.
-Verify: on the tablet, upright and wide: live picture, a saved one opens on the PC, camera supplies off after leaving; frame rate and CPU load noted.
-
 ## Backlog
 
 Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it.
 
 - **More in Settings**: Wi-Fi. Uptime and memory are on the System screen since step 24.
-- **More apps** on the home screen: **the user wants to think about these next** (2026-12-26). None named yet besides System (step 24)
-  and Touch (step 25). The converter isn't needed for them.
-- **Back camera** (split off from step 28, 2026-12-26), after the front one works. Chip unknown: ISX005 (I2C 0x1a) or S5K5CCGX (0x3c), Samsung's
+- **More apps** on the home screen: **the user wants to think about these next** (2026-12-26). None named yet besides System (step 24),
+  Touch (step 25) and Camera (step 31). The converter isn't needed for them.
+- **Back camera** (split off from step 28, 2026-12-26). The front one works, but the user doesn't plan to use it: ask before starting. Chip unknown: ISX005 (I2C 0x1a) or S5K5CCGX (0x3c), Samsung's
   kernel has both; mainline has no driver for either. Enable gpj1-2, reset gpj1-5, LDO11, 13, 14, 15, autofocus; same i2c-0, port A and clock as the
   front one. **LDO14's voltage has to be settled before it gets power** (plan, Hardware).

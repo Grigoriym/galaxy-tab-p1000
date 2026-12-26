@@ -2,7 +2,8 @@ media: i2c: bring back the Samsung S5K6AAFX camera driver
 
 From Linux 6.1; it was removed in 6.6 because no board used it. Supplies, pins and clock
 come from the device tree now instead of platform data, and it uses today's V4L2 calls.
-Parallel output only. Front camera of the Samsung Galaxy Tab GT-P1000.
+Parallel output only. Binning
+only for small pictures: the chip refuses larger ones with it. Front camera of the Samsung Galaxy Tab GT-P1000.
 
 diff -urN a/drivers/media/i2c/Kconfig b/drivers/media/i2c/Kconfig
 --- a/drivers/media/i2c/Kconfig	2026-12-26 22:13:19.711302567 +0100
@@ -35,7 +36,7 @@ diff -urN a/drivers/media/i2c/Makefile b/drivers/media/i2c/Makefile
 diff -urN a/drivers/media/i2c/s5k6aa.c b/drivers/media/i2c/s5k6aa.c
 --- a/drivers/media/i2c/s5k6aa.c	1970-01-01 01:00:00.000000000 +0100
 +++ b/drivers/media/i2c/s5k6aa.c	2026-12-26 22:13:19.711900214 +0100
-@@ -0,0 +1,1608 @@
+@@ -0,0 +1,1612 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +/*
 + * Driver for Samsung S5K6AAFX SXGA 1/6" 1.3M CMOS Image Sensor
@@ -164,7 +165,6 @@ diff -urN a/drivers/media/i2c/s5k6aa.c b/drivers/media/i2c/s5k6aa.c
 +#define  US_TO_FR_TIME(__t)		((__t) / 100)
 +#define  S5K6AA_MIN_FR_TIME		33300  /* us */
 +#define  S5K6AA_MAX_FR_TIME		650000 /* us */
-+#define  S5K6AA_MAX_HIGHRES_FR_TIME	666    /* x100 us */
 +/* The below 5 registers are for "device correction" values */
 +#define REG_P_COLORTEMP(n)		PREG(n, 0x025e)
 +#define REG_P_PREV_MIRROR(n)		PREG(n, 0x0262)
@@ -751,7 +751,12 @@ diff -urN a/drivers/media/i2c/s5k6aa.c b/drivers/media/i2c/s5k6aa.c
 +	u16 frame_rate_q;
 +	int ret;
 +
-+	if (s5k6aa->fiv->reg_fr_time >= S5K6AA_MAX_HIGHRES_FR_TIME)
++	/*
++	 * Binning leaves half the pixels each way, and the ISP only scales
++	 * down: it refuses larger pictures then.
++	 */
++	if (preset->mbus_fmt.width <= S5K6AA_WIN_WIDTH_MAX / 2 &&
++	    preset->mbus_fmt.height <= S5K6AA_WIN_HEIGHT_MAX / 2)
 +		frame_rate_q = FR_RATE_Q_BEST_FRRATE;
 +	else
 +		frame_rate_q = FR_RATE_Q_BEST_QUALITY;

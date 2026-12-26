@@ -19,6 +19,8 @@ grep -q 'sel->target == V4L2_SEL_TGT_CROP' "$K/drivers/media/platform/samsung/ex
 	patch -d "$K" -p1 < "$P/0008-fimc-selection-state.patch"
 [ -f "$K/drivers/pmdomain/samsung/s5pv210-pm-domains.c" ] ||
 	patch -d "$K" -p1 < "$P/0009-s5pv210-camera-power-domain.patch"
+grep -q 'not the one that failed' "$K/drivers/media/platform/samsung/exynos4-is/media-dev.c" ||
+	patch -d "$K" -p1 < "$P/0010-fimc-failed-start.patch"
 cp "$P/s5pv210-p1.dts" "$K/arch/arm/boot/dts/samsung/"
 make -s -C "$K" O="$O" INSTALL_HDR_PATH="$O/uapi" headers_install
 for t in p1kexec p1onenand p1regs; do
