@@ -59,6 +59,15 @@
 		reg = <0xe0107000 0x1000>;
 	};
 
+	/* The camera interface has its own power switch, off from the bootloader */
+	pd_cam: power-domain-cam {
+		compatible = "samsung,s5pv210-pd-cam";
+		samsung,pmu-syscon = <&pmu_syscon>;
+		clocks = <&clocks SCLK_FIMC0>, <&clocks SCLK_FIMC1>, <&clocks SCLK_FIMC2>,
+			 <&clocks SCLK_CSIS>, <&clocks CLK_JPEG>, <&clocks CLK_ROTATOR>;
+		#power-domain-cells = <0>;
+	};
+
 	poweroff: syscon-poweroff {
 		compatible = "syscon-poweroff";
 		regmap = <&pmu_syscon>;
@@ -418,12 +427,14 @@
 };
 
 &fimc0 {
+	power-domains = <&pd_cam>;
 	assigned-clocks = <&clocks MOUT_FIMC0>;
 	assigned-clock-parents = <&clocks MOUT_MPLL>;
 	clock-frequency = <166750000>;
 };
 
 &fimc2 {
+	power-domains = <&pd_cam>;
 	assigned-clocks = <&clocks MOUT_FIMC2>;
 	assigned-clock-parents = <&clocks MOUT_MPLL>;
 	clock-frequency = <166750000>;

@@ -170,6 +170,11 @@ because no mainline board uses `sdhci3`.
 
 `port/0008-*.patch` fixes a third, in the camera driver (FIMC): `media-ctl -p` alone put a warning with a call trace into the log, once per boot.
 
+`port/0009-*.patch` switches power domains, which mainline doesn't do on this processor. The bootloader leaves only audio, display and the
+always-on part running (`p1regs mem e010c204 1`: 0x89), so camera (bit 5), video codec (1), GPU (2) and TV (4) have no power. The patch knows
+only the camera one, on while FIMC is in use; another block needs its bit there and `power-domains` in the DTS.
+**A block that probes without an error but whose registers all read 0 has no power.** State: `/sys/kernel/debug/pm_genpd/pm_genpd_summary`.
+
 **Interrupts after a kexec**: the old kernel leaves its GPIO interrupts on. A level one fires before its driver is there,
 and Linux then switches off the line that all banks except gph share (`irq 46: nobody cared`): the device probes fine
 but never reports. So `shim.S` masks them all. A device that works after a cold boot but is dead after a kexec:
@@ -208,7 +213,7 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
   **Linux switches off every supply without a user**: what must stay on (CPU, core) is `always-on`. LDO17 belongs to the panel driver.
   Camera supplies are off. The front camera's (LDO11, 12, 13) are settled, the back one's not: LDO14 is 1.8 V in the stock boot log,
   1.2 V in `mach-p1.c`.
-- **Front camera** (S5K6AAFX, answers since step 28): i2c-0 (gpd1-0, gpd1-1), 0x3c, standby gpb-0 and reset gpb-2, both active low,
+- **Front camera** (S5K6AAFX, takes pictures since step 30): i2c-0 (gpd1-0, gpd1-1), 0x3c, standby gpb-0 and reset gpb-2, both active low,
   24 MHz on gpe1-3 (`SCLK_CAM0` from `xusbxti`). Firmware API version 0x0001, revision 0x0107.
   On: LDO11 (2.8 V), LDO12 (1.5 V), LDO13 (2.8 V), 50 us after each; standby high, 500 us; clock, 200 us; reset high, then 100 ms before
   the first read. Off: the other way round, reset first. LDO12 is 1.5 V: a comment in `mach-p1.c` says 1.8, its table 1.5, and the old mainline
@@ -217,7 +222,22 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
   `/dev/v4l-subdev2` the chip itself; video0 and 2 only convert pictures, video3 is FIMC.2, not linked. **Opening `/dev/video1` switches
   the camera on** and sets it up, closing it switches it off: 0.2 s for both. I2C runs at 378 kHz. Links: `media-ctl -p` (`v4l-utils`, installed
   on the card by hand).
-  What the driver doesn't set and Samsung's `s5k6aafx_common` does, for when a picture is missing or wrong: PVI mask 0x42 (0x24c),
+  **Take a picture** (on the tablet; the formats have to be set by hand on each part, or streaming fails with "Broken pipe"):
+  ```
+  F='fmt:YUYV8_2X8/640x480 field:none colorspace:jpeg'
+  media-ctl -V "\"s5k6aa 0-003c\":0 [$F crop:(0,32)/1280x960 @1/15]"
+  media-ctl -V "\"FIMC.0\":0 [$F]"; media-ctl -V "\"FIMC.0\":2 [$F]"
+  v4l2-ctl -d /dev/video1 --set-fmt-video=width=640,height=480,pixelformat=YUYV --stream-mmap=4 --stream-skip=45 --stream-count=1 --stream-to=/tmp/s.raw
+  ```
+  On the PC: `ffmpeg -f rawvideo -pix_fmt yuyv422 -s 640x480 -i s.raw photo.png`. Without the crop the picture is stretched (1280x1024 into 4:3).
+  Skip the first pictures: they start black, then yellow, right after ~1 s. 14.6 pictures a second. Not mirrored, no flip needed;
+  how the tablet was held for the user's photo wasn't noted, check the turn in step 31.
+  FIMC can also give RGB (`BGR4`, the screen's format) and other sizes itself, not tried.
+  Its other mode (`vid-dev` in `subdev_conf_mode`, no `media-ctl` needed) looks broken in mainline: `__video_try_or_set_format()` hands `try` to
+  `fimc_pipeline_try_format()`, which wants `set`, the opposite. Read in the code, not tried, not fixed.
+  Test pattern (colour bars): `s5k6aafx_pattern_on` from Samsung's `s5k6aafx.h`, sent over `/dev/i2c-0` with `I2C_SLAVE_FORCE` while it streams.
+  Write 0x7000 to 0x0028 at the end, the driver counts on it. Gone when the camera is switched off.
+  What the driver doesn't set and Samsung's `s5k6aafx_common` does (the pictures are good without): PVI mask 0x42 (0x24c),
   a pixel clock of exactly 24 MHz (the driver allows 24 to 48), mirror 0x0f (0x262, both ways), "NPvi clocks" 2 (the driver: 1).
   FIMC's clock is MPLL / 4 = 166.75 MHz: with the driver's own 166 MHz the divider would presumably give 133.
   **No I2C on this bus while LDO11 is off**: the lines have no power then, each try waits 5 s ("timeout waiting for bus idle") and ends with EIO.

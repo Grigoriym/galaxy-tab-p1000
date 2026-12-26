@@ -243,3 +243,16 @@ Note: probing alone had looked perfect; `media-ctl -p`, only meant to show the l
 in the preview settings is no longer overwritten by the next write, smallest and largest height were swapped. MIPI and its fourth supply are left out.
 Not tried: a picture, or any streaming at all (that's step 30); a start of this kernel from the bootloader.
 Next: step 30 (first picture), or 21 when the converter is here.
+
+## 30. ✅ Front camera: first picture (2026-12-26)
+It takes pictures, 640x480. The camera interface (FIMC) had no power: own small driver, `port/0009-*.patch`. Nothing flashed: test kernels #36 and
+#37 by kexec, #37 is kept as `~/firmware/p1-linux/out/p1-build37-step30.img`. How to take a picture: plan, Front camera.
+Verified: the chip's test pattern shows the eight right colours in the right order; the user looked at a photo of themselves and said it is correct
+(right way up, colours, not mirrored). 100 pictures in a row, all different, no error, 14.6 a second; 10 times on and off; camera supplies
+and FIMC's power off afterwards; dashboard complete 14 s after the start.
+Note: two things looked like "no picture". "Broken pipe": the formats have to be set by hand first, not a fault. Then no interrupts at all: the
+step's list (polarities, pixel clock) would have been the wrong place, the data pins were moving and every FIMC register read 0. Setting the power
+bit by hand from Python gave a picture before any driver was written. #36 had wrong register offsets; the kernel refused the access.
+Samsung's own chip settings weren't needed.
+Not tried: other sizes, more than 15 pictures a second, a start of this kernel from the bootloader, poor light.
+Next: step 31 (camera app), or 21 when the converter is here.
