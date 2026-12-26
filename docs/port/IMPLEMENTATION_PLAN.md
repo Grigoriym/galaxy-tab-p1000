@@ -62,9 +62,8 @@ working Wi-Fi can't be reached that way: power off and on, or the cable.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
-Not flashed: build #39 (light sensor, step 32), `~/firmware/p1-linux/out/p1-build39-step32.img`.
-Flashed now: build #38 (2026-12-26, front camera), a copy is `~/firmware/p1-linux/out/p1-build38-step31.img`; the one before is
-`p1-build30-step27.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
+Flashed now: build #39 (2026-12-26, light sensor), a copy is `~/firmware/p1-linux/out/p1-build39-step32.img`; the one before is
+`p1-build38-step31.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
 From #29 on, don't kexec an image older than #29: the display clock is off then, and the old `shim.S` writes to
 the display controller without switching it on (would probably hang, not tried).
 

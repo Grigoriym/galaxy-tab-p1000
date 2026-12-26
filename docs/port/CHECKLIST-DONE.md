@@ -273,12 +273,12 @@ Next: step 21, when the converter is here.
 
 ## 32. ✅ Light sensor: brightness follows the room (2026-12-26)
 A switch "Automatic" on the Brightness card in Settings, off until switched on. The user asked for the way phones do it: the slider goes on working, moves by
-itself, and moving it teaches the tablet. Sensor and mainline driver: plan, Hardware; how it behaves: plan, The dashboard on the screen. **Not flashed**: kernel #39 by
-kexec, kept as `~/firmware/p1-linux/out/p1-build39-step32.img`. The new `dash` is installed; with #38 it should show Settings without the switch (not tried).
+itself, and moving it teaches the tablet. Sensor and mainline driver: plan, Hardware; how it behaves: plan, The dashboard on the screen. Tested with kernel #39 by
+kexec, then flashed (user's OK, `~/firmware/p1-linux/out/p1-build39-step32.img`): it starts by itself, dashboard complete after 14.5 s, sensor and camera work.
 Verified: raw 215 in the evening with the room light, 0 covered and in the dark, 1800 at the most with a phone torch; half and double measuring time give half and double. With made-up
 values: up after ~2.5 s, down after ~5.5 s, gradually; 2 s of shadow change nothing; what the slider taught was there after a restart; the panel stays dark at night;
 switched off, the light changes nothing and the slider works as before. No errors in `dmesg`. The user tried it in the evening: "seems fine".
 Note: Samsung's pins and address were right at once. Ten equal readings looked like a stuck value; the measuring time showed they weren't.
 It may stay unused: the user is no fan of automatic brightness.
-Not tried: daylight, a start of this kernel from the bootloader, the camera on this kernel.
+Not tried: daylight; the new `dash` on an older kernel, where Settings should have no switch.
 Next: step 21, when the converter is here.
