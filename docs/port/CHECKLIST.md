@@ -1,21 +1,15 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 22 / 24 (17 and 18 dropped) · **Current step:** 21, waits for the converter
+**Progress:** 22 / 23 (17, 18 and 19 dropped) · **Current step:** 21, waits for the converter
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
 
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
-| 19 | ⛔ Sending the port upstream | - | decision |
 | 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
-
-## 19. ⛔ Sending the port upstream
-
-⛔ **Gated: do not start without asking.** Clean up the device tree and offer it to mainline and postmarketOS;
-publishing needs the user's OK.
 
 ## 21. Wall power instead of the lab supply
 

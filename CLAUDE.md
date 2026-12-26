@@ -72,6 +72,9 @@ show (label data, connector) is in the Homebox entry.
   and is the starting point. Only the kernel partition gets flashed; **the
   bootloader is never touched** (that is the brick risk), so stock can
   be put back from download mode (USB port matters: `docs/port/IMPLEMENTATION_PLAN.md`).
+- **2026-12-26: not sent upstream** (kernel, postmarketOS), don't propose it again; instead this repository is made ready to be public.
+  So nothing with the IMEI, serial number, keys or passwords gets committed, no built images or flash dumps, no Samsung files.
+  Licences: Apache-2.0, `port/` GPL-2.0.
 
 ## Supply and battery (settled)
 - **4.2 V, never above**, limit 2 A (**not less**: full load takes 1.20 A, at a 1.2 A limit it switched off, 2026-12-26), leads straight onto the red/black wires: a breadboard in the path lost

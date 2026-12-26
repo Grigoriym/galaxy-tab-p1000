@@ -1,3 +1,6 @@
 # These photos show the IMEI and serial number: local only
 /docs/outside/
 /docs/inside/
+# Kernel images hold a private SSH host key and Samsung's Wi-Fi settings, flash dumps hold the IMEI
+*.img
+*.bin

@@ -207,3 +207,8 @@ the tablet off at night until the converter is here.
 Note: `fb0/blank` says off after a start although the panel is on, the kernel begins with that value: `dpms` tells the truth.
 Not tried: Switch off (someone has to be there to switch it on again), a real finger while the panel is off, wide on the tablet.
 Next: step 21 when the converter is here. 19 waits for the user's decision; the rest is in the backlog.
+
+## 19. Dropped: sending the port upstream (2026-12-26)
+The user's decision: the port was made with AI and people there mostly don't want that. postmarketOS forbids it; the Linux kernel allows it
+with an `Assisted-by:` line and a person who signs off and answers for the code. Instead this repository gets public.
+Next: step 21 when the converter is here; the rest is in the backlog.
