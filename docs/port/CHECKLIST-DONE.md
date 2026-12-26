@@ -86,4 +86,4 @@ Note: read from `/dev/input/event*` and decoded on the PC instead of with `evtes
 was in the RAM shell. The first corner test, without crosses, could not tell a right picture from one turned by 90°.
 Touch was dead after the second kexec: the old kernel's touch interrupt was still on and flooded the new one. `shim.S`
 now masks the GPIO interrupts; two kexecs in a row were fine. The console is turned by 180° (user's wish).
-Nothing was flashed (#20 is still there, without touch), so not tried: a cold boot of this kernel. Next: step 13.
+#23 is flashed (user's OK) and starts Alpine from the card, with touch and buttons detected. Next: step 13.
