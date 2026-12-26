@@ -3,7 +3,7 @@
 ## Concept
 A used **Samsung Galaxy Tab GT-P1000** (2010, bought by the user, 2026-12)
 to experiment on. **Goal: port mainline Linux to it** (Decisions, below); what it
-is for afterwards is still open. The obvious candidate: a wall/desk screen for the home Grafana
+is for: a screen for the home Grafana, for now (user, 2026-12-26; Decisions)
 (`../esp32-home-dashboard`, Grafana `http://192.168.0.139:34897/`), like
 `../esp32-photoframe-dashboard`, but this device is a complete Android
 computer with Wi-Fi and its own screen. So it starts with **software** (does
@@ -62,6 +62,8 @@ show (label data, connector) is in the Homebox entry.
 - The port's map (sources, chips vs mainline drivers, serial pins, order
   of work): `docs/port-map.md`.
 - Grafana-as-PNG: not wanted (user, 2026-12-21).
+- **2026-12-26: it shows the live Grafana page at every start**, the default for now. Touch scrolling is very slow
+  in the browser, so the user's idea for later is our own program that draws the data (`docs/port/CHECKLIST.md`, step 20).
 - **2026-12-21: goal = port mainline Linux to it** (user: "fine with
   breaking new grounds"). Nobody has done this tablet (see
   `docs/options.md`); its sister phone, the Galaxy S (aries), is in mainline

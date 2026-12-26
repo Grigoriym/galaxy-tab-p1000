@@ -89,6 +89,16 @@ stores them on the SD card; from then on it joins at every start. `wpa_supplican
   `nvram_net.txt`, the one for board R1.2 (the `_lna`/`_nolna` ones are for R0.4).
 - MAC address: 00:90:4c:c5:34:23, the placeholder in Samsung's NVRAM file. The real one is in EFS, not read.
 
+**Grafana on the screen**: `port/make-kiosk.sh [URL]` (Alpine running, Wi-Fi joined) installs it; `/etc/inittab` then starts
+`/usr/local/bin/kiosk` at every start, and again if it ends. X on `/dev/fb0`, and `kiosk.py`, a window with nothing but WebKit.
+- Another page: change `/etc/kiosk-url`, then `pkill xinit`. Log with the page's own errors: `/tmp/kiosk.log`.
+- 1.5-2.5 minutes from start to a complete page, then ~27% CPU and ~280 of 572 MB with the home dashboard. Needs ~450 MB on the card.
+- Grafana doesn't start without a real `LANG` ("invalid language tag: C"), its error page only says files failed to load.
+- No udev, so X finds no input by itself: the touchscreen is named in `kiosk-xorg.conf`, turned by 180° like the picture.
+- The clock: `ntpd` sets it over Wi-Fi, `kiosk` waits for that (up to 60 s) and stores it in the PMIC's clock.
+- What is on the screen, from the PC: read `/dev/fb0` over SSH, then
+  `ffmpeg -f rawvideo -pix_fmt bgr0 -s 1024x600 -i fb.raw -vf hflip,vflip -frames:v 1 shot.png`.
+
 **The log of the previous boot** is in RAM (`ramoops`, 0x5f300000): `mount -t pstore p /tmp/ps`, then `console-ramoops-0`.
 It survives a kexec; a watchdog reset was not tried.
 **Trying a kernel that may hang**: put `s3c2410_wdt.tmr_atboot=1 watchdog.open_timeout=60` in `bootargs` in the DTS. If nothing

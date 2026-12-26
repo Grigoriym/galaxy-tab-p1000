@@ -106,3 +106,14 @@ Verified on build #28, started by kexec (copy: `~/firmware/p1-linux/out/p1-build
 from 80 down to 1, and the same picture after off and on. The tablet's current follows: 299 mA at 0, 407 at 28, 641 at 80.
 Note: only the backlight. The display driver was split off as step 16. #28 is flashed (user's OK) and starts
 Alpine with backlight control and Wi-Fi. Next: step 15 (the user's decision) or 16.
+
+## 15. ✅ Grafana on the screen at every start (2026-12-26)
+The user's decision: Grafana is the default for now. The live page in WebKit, installed by `port/make-kiosk.sh`, nothing
+flashed. How to use it: plan, Grafana on the screen.
+Verified after `reboot`: the dashboard came up by itself, clock right 14 s after the start, tiles complete after ~2 minutes;
+the user's swipe scrolled to the graphs and a tap folded a section.
+Note: scrolling is very slow (user), and the "Powered by" bar was left in the middle of the page while it scrolled. So the
+user's idea is our own program (step 20). Upstreaming, once part of this step, is step 19. The first memory numbers were
+of Grafana's error page, only the screen capture showed that: look at the picture before measuring.
+`make-kiosk.sh` ran on a card that already had the packages; a fresh card was not tried.
+Next: step 20 or 17 (the user picks), 18 any time.

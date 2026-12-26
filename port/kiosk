@@ -1,0 +1,17 @@
+#!/bin/sh
+# On the tablet, started by /etc/inittab: a web page on the whole screen. The address is in /etc/kiosk-url
+if [ "${1:-}" != page ]; then
+	for e in /sys/class/input/event*; do
+		grep -q maXTouch "$e/device/name" && ln -sf "${e##*/}" /dev/input/touch
+	done
+	# Grafana's time ranges come from the tablet's clock, which is wrong until ntpd has set it
+	for i in $(seq 60); do
+		[ "$(date +%Y)" -ge 2026 ] && { hwclock -w -u; break; }
+		sleep 1
+	done
+	exec xinit /usr/local/bin/kiosk page -- :0 vt2 -nolisten tcp -nocursor > /tmp/kiosk.log 2>&1
+fi
+# Without a real language ("C") Grafana doesn't start
+export LANG=en_US.UTF-8 TZ=Europe/Berlin HOME=/root XDG_RUNTIME_DIR=/tmp/run LIBGL_ALWAYS_SOFTWARE=1
+mkdir -p -m 700 "$XDG_RUNTIME_DIR"
+exec dbus-run-session python3 /usr/local/bin/kiosk.py "$(cat /etc/kiosk-url)"
