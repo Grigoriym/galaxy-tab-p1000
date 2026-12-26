@@ -62,8 +62,8 @@ working Wi-Fi can't be reached that way: power off and on, or the cable.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
-Flashed now: build #39 (2026-12-26, light sensor), a copy is `~/firmware/p1-linux/out/p1-build39-step32.img`; the one before is
-`p1-build38-step31.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
+Flashed now: build #42 (2026-12-26, sound), a copy is `~/firmware/p1-linux/out/p1-build42-step33.img`; the one before is
+`p1-build39-step32.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
 From #29 on, don't kexec an image older than #29: the display clock is off then, and the old `shim.S` writes to
 the display controller without switching it on (would probably hang, not tried).
 
@@ -218,7 +218,7 @@ To show a picture: `chvt 2`, then write 1024x600 BGRX to `/dev/fb0` (turned by 1
 **Backlight**: `/sys/class/backlight/cmc623/`: `brightness` 0-80 (80 is the most Samsung's kernel uses on this panel), `bl_power` 4 is off,
 0 is on with the old brightness. The bootloader leaves 28; from #29 on it is 28 after a kexec too, until `dash` sets its own. Off saves ~0.1 A at 28.
 
-**Sound** (since build #42, not flashed yet): WM8994, our card driver is `port/0011-*.patch`; aries' insists on that phone's dock, headset and modem parts. Speakers only so far.
+**Sound** (since build #42): WM8994, our card driver is `port/0011-*.patch`; aries' insists on that phone's dock, headset and modem parts. Speakers only so far.
 - Once: `port/sound-setup.sh [--wifi] [VOLUME]` installs `alsa-utils`, opens the way from the player to the speakers (all closed in the chip by default) and keeps it for every start.
   Default 57 (0 dB); Samsung's kernel uses 62 and 6 dB more in the "Speaker Boost". Play: `aplay FILE.wav`.
 - The chip has power only while something plays and 5 s after: `/sys/bus/i2c/devices/8-001a/power/runtime_status`. What is on: `/sys/kernel/debug/asoc/P1000/wm8994-codec/dapm/`.
