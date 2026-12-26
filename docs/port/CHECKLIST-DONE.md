@@ -166,7 +166,7 @@ Verified on the tablet with synthetic touches and pictures of the screen: tile, 
 Home, and the dashboard still on the page it was left at. Signal compared with a scan (-46 to -48 and -46 dBm). While open ~15% CPU;
 closed, between two answers from Grafana, under 1%. The program grew from 37 to 74 MB in
 6 minutes of use. Not a leak in the new screen: 6900 rounds of reading and drawing on the PC (almost 4 hours of it open) left the memory in use
-the same. Go keeps up to as much again as is in use, so about 85 MB is expected as the end; not watched that long.
+the same. Go keeps up to as much again as is in use, so about 85 MB is the expected end. After 58 minutes on the tablet: 62 MB, 78 at the most.
 Note: signal strength had been promised before it was read, and the usual commands don't give it; found by trying them before writing
 the page. The Wi-Fi chip answers when asked directly, so no kernel change. With the USB cable in, the power shown is only the part the PC doesn't
 supply, the card says so. The touches had been scripted anew in each step: now `dash/touch.py`.

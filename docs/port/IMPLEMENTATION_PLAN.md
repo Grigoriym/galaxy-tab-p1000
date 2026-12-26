@@ -116,7 +116,7 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - 16 s from kernel start to a complete picture, ~6% CPU, 39 MB (the whole tablet: 81 of 572 MB). No answer for 2.5 minutes: a red
   "No answer since" at the top, the old picture stays.
 - Usual check once in a while, not a step and nothing waits for it: `uptime`, `VmRSS` in `/proc/$(pidof dash)/status` (29 MB at the start, 43
-  after an hour of use; since step 24 up to about 85 is expected, more is a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 19:09.
+  after an hour of use; since step 24 62 after an hour, 78 at the most; well above 85 would be a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 19:09.
 - To test without a finger: `dash/touch.py` (taps, swipes, pictures of the screen; it writes to `/dev/input/event0` and reads `/dev/fb0`). Wait for "first complete picture" in the
   *new* log first: right after an install the old one is still there, and touches get lost.
 - Grafana's own page for comparison, on the dev PC: headless Firefox over Marionette works, headless Brave never finishes on it.
