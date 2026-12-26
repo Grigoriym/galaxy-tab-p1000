@@ -117,3 +117,18 @@ user's idea is our own program (step 20). Upstreaming, once part of this step, i
 of Grafana's error page, only the screen capture showed that: look at the picture before measuring.
 `make-kiosk.sh` ran on a card that already had the packages; a fresh card was not tried.
 Next: step 20 or 17 (the user picks), 18 any time.
+
+## 20. ✅ Our own program instead of the browser (2026-12-26)
+`dash/`: draws the Grafana dashboard's panels itself, on four pages swiped sideways. Nothing flashed. How to use it: plan, The dashboard.
+Verified, browser (step 15) and ours, both measured with the same synthetic swipe: the picture moves after 4.6 s / 0.03 s, stands still
+after 15 s / 0.7 s; CPU 37% / 6%; memory in use 296 / 81 MB; start to complete picture 1.5-2.5 min / 16 s after `reboot`. The tiles gave
+the same values as Grafana's page in Firefox at the same moment (one Wi-Fi signal 1 dBm apart). Cut off from Grafana: red
+warning, and current again within seconds after. The user swiped: "much better".
+Note: no service had to change, Grafana answers everything in one request (~1 s). Titles, queries, colours and words come from the
+dashboard, so there is no second copy to keep right. Checking the restart markers over 14 days showed the lines falling apart
+into dots, which 24 hours never would: a line now breaks only where readings are missing, as in Grafana.
+Not tried: `dash/install.sh` on a fresh card, and `make-kiosk.sh` bringing the browser back after its change here.
+Next: step 18, or 16.
+
+## 17. Dropped: a dashboard made for this screen (2026-12-26)
+Step 20 made it pointless: our program lays the same panels out for 1024x600.

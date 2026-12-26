@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes Alpine on the tablet show a web page at every start. Needs Alpine running, Wi-Fi joined, SSH over the cable.
-# port/make-kiosk.sh [URL]   (then restart the tablet: ssh -F port/ssh_config tab reboot)
+# Since step 20 the tablet runs dash/ instead; this puts the browser back. port/make-kiosk.sh [URL]   (then restart the tablet: ssh -F port/ssh_config tab reboot)
 set -euo pipefail
 P=$(cd "$(dirname "$0")" && pwd)
 URL=${1:-http://192.168.0.139:34897/d/desk/home?kiosk}
@@ -16,6 +16,6 @@ mkdir -p /etc/X11/xorg.conf.d
 install -m 644 kiosk-xorg.conf /etc/X11/xorg.conf.d/10-kiosk.conf
 dbus-uuidgen --ensure
 rc-update -q add ntpd default
-grep -q /usr/local/bin/kiosk /etc/inittab ||
-	sed -i "/^::shutdown/i # The page on the screen (port/make-kiosk.sh)\n::respawn:/bin/sh -c \"sleep 2; exec /usr/local/bin/kiosk\"" /etc/inittab
+sed -i "/^# The page on the screen/d; /usr.local.bin.kiosk/d; /usr.local.bin.dash-start/d" /etc/inittab
+sed -i "/^::shutdown/i # The page on the screen (port/make-kiosk.sh)\n::respawn:/bin/sh -c \"sleep 2; exec /usr/local/bin/kiosk\"" /etc/inittab
 sync; tail -n 4 /etc/inittab'

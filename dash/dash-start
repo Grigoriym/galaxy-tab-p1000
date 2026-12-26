@@ -1,0 +1,11 @@
+#!/bin/sh
+# On the tablet, started by /etc/inittab. The dashboard's address is in /etc/dash-url, the log in /tmp/dash.log
+# ntpd corrects the clock over Wi-Fi: keep that for the next start. The dashboard doesn't wait, it uses Grafana's time.
+(
+	for i in $(seq 120); do
+		[ "$(date +%Y)" -ge 2026 ] && exec hwclock -w -u
+		sleep 1
+	done
+) &
+[ ! -f /tmp/dash.log ] || mv /tmp/dash.log /tmp/dash.log.1
+exec /usr/local/bin/dash -url "$(cat /etc/dash-url)" > /tmp/dash.log 2>&1

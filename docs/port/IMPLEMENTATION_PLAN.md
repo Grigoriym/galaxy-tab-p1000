@@ -89,7 +89,21 @@ stores them on the SD card; from then on it joins at every start. `wpa_supplican
   `nvram_net.txt`, the one for board R1.2 (the `_lna`/`_nolna` ones are for R0.4).
 - MAC address: 00:90:4c:c5:34:23, the placeholder in Samsung's NVRAM file. The real one is in EFS, not read.
 
-**Grafana on the screen**: `port/make-kiosk.sh [URL]` (Alpine running, Wi-Fi joined) installs it; `/etc/inittab` then starts
+**The dashboard on the screen** (`dash/`): `dash/build.sh` (tests, then builds in Docker), `dash/install.sh [URL]` (puts it on the
+tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads the touchscreen itself. Four pages, swiped sideways.
+- It asks Grafana, without login, for the dashboard (`/api/dashboards/uid/desk`) and sends all its queries in one request
+  (`/api/ds/query`) every minute. It fills in `${room:json}` itself: Grafana's server doesn't, only its page does.
+- A new or renamed panel needs a place in `pages` in `dash/pages.go`. Until then the log names it, or its card says "not on the dashboard".
+- See the pages without the tablet: `dash/out/dash-pc -png DIR`, which also prints the values.
+- Log `/tmp/dash.log`, the one before `/tmp/dash.log.1`; address `/etc/dash-url`. Restart it: `pkill -x dash`.
+- Clock and time axis use Grafana's time, so it doesn't wait for `ntpd`. `dash-start` still stores the time in the PMIC's clock.
+- 16 s from kernel start to a complete picture, ~6% CPU, 39 MB (the whole tablet: 81 of 572 MB). No answer for 2.5 minutes: a red
+  "No answer since" at the top, the old picture stays.
+- To test a swipe without a finger, write `input_event`s to `/dev/input/event0` and watch `/dev/fb0` for changes.
+- Grafana's own page for comparison, on the dev PC: headless Firefox over Marionette works, headless Brave never finishes on it.
+
+**Grafana in a browser** (step 15, not in use since step 20, its packages are still on the card): `port/make-kiosk.sh [URL]` and a
+restart bring it back; `dash/install.sh` replaces it again. `/etc/inittab` then starts
 `/usr/local/bin/kiosk` at every start, and again if it ends. X on `/dev/fb0`, and `kiosk.py`, a window with nothing but WebKit.
 - Another page: change `/etc/kiosk-url`, then `pkill xinit`. Log with the page's own errors: `/tmp/kiosk.log`.
 - 1.5-2.5 minutes from start to a complete page, then ~27% CPU and ~280 of 572 MB with the home dashboard. Needs ~450 MB on the card.

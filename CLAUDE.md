@@ -62,8 +62,9 @@ show (label data, connector) is in the Homebox entry.
 - The port's map (sources, chips vs mainline drivers, serial pins, order
   of work): `docs/port-map.md`.
 - Grafana-as-PNG: not wanted (user, 2026-12-21).
-- **2026-12-26: it shows the live Grafana page at every start**, the default for now. Touch scrolling is very slow
-  in the browser, so the user's idea for later is our own program that draws the data (`docs/port/CHECKLIST.md`, step 20).
+- **2026-12-26: our own program shows the home dashboard at every start** (`dash/`, Go, no X, no browser): the browser with
+  Grafana's page took minutes to load and seconds to scroll. What is shown (panels, queries, colours, words) is read from
+  the Grafana dashboard, never copied here; `dash/pages.go` only says where each panel goes.
 - **2026-12-21: goal = port mainline Linux to it** (user: "fine with
   breaking new grounds"). Nobody has done this tablet (see
   `docs/options.md`); its sister phone, the Galaxy S (aries), is in mainline
