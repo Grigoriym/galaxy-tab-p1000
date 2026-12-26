@@ -2,7 +2,9 @@
 """The tablet's root shell over USB serial.
 port/tabsh 'uname -a' [SECONDS]   run a command
 port/tabsh --put FILE DEST        copy a file to the tablet, checked by sha256
-port/tabsh --kexec IMAGE          start a kernel from port/build.sh, no flashing"""
+port/tabsh --kexec IMAGE          start a kernel from port/build.sh, no flashing
+port/tabsh --dump-flash FILE [FIRST COUNT]
+                                  read the OneNAND (blocks, default all 2048)"""
 import glob, hashlib, os, re, select, sys, termios, time, tty
 
 def port():
@@ -71,6 +73,53 @@ def put(src, dest):
         sys.exit('the copy is damaged: ' + out)
     print(f'{len(data)} bytes in {time.monotonic() - t:.1f} s, sha256 ok')
 
+def dump_flash(dest, first=0, count=2048):
+    """Pages with their spare bytes, as port/p1onenand.c writes them"""
+    size = count * 64 * (4096 + 128)
+    put(os.path.expanduser('~/firmware/p1-linux/out/p1onenand'), '/tmp/p1onenand')
+    fd = open_port()
+    sha, got, t = hashlib.sha256(), 0, time.monotonic()
+    try:
+        os.write(fd, b"\x03\n")
+        time.sleep(0.3)
+        termios.tcflush(fd, termios.TCIFLUSH)
+        os.write(fd, ("chmod +x /tmp/p1onenand; rm -f /tmp/fifo; mkfifo /tmp/fifo; "
+                      "sha256sum /tmp/fifo > /tmp/sum & stty raw -echo; echo @@REA''DY; "
+                      "/tmp/p1onenand %d %d 2>/tmp/err | tee /tmp/fifo; wait; stty sane\n"
+                      % (first, count)).encode())
+        buf = read_until(fd, rb'@@READY\r?\n', 5)
+        m = re.search(rb'@@READY\r?\n', buf)
+        if not m:
+            sys.exit('no answer; got: ' + repr(buf[-500:]))
+        chunk, shown = buf[m.end():], 0
+        with open(dest, 'xb') as f:
+            os.fchmod(f.fileno(), 0o600)        # it holds the IMEI
+            while True:
+                chunk = chunk[:size - got]
+                f.write(chunk)
+                sha.update(chunk)
+                got += len(chunk)
+                if got - shown >= 50 << 20:
+                    shown = got
+                    print(f'{got >> 20} of {size >> 20} MB', flush=True)
+                if got == size or not select.select([fd], [], [], 10)[0]:
+                    break
+                chunk = os.read(fd, 65536)
+    finally:
+        os.close(fd)
+    time.sleep(1)
+    out, _ = run('cat /tmp/err /tmp/sum')
+    print(out, end='')
+    print(f'{got} bytes in {time.monotonic() - t:.0f} s, sha256 {sha.hexdigest()}')
+    if got != size or sha.hexdigest() not in out:
+        sys.exit('the copy is damaged or short')
+    if 'done, bad pages' not in out:
+        sys.exit('it did not finish')
+    # Block 1028 is worn out, the stock system uses 2042 in its place
+    bad = {int(b, 16) for b in re.findall(r'unreadable pages, \S+ (\w{4})', out)} - {1028}
+    if bad:
+        sys.exit(f'unreadable pages in blocks {sorted(bad)}')
+
 def kexec(image):
     ident = 'cat /proc/sys/kernel/random/boot_id; uname -v'
     before = run(ident)[0]
@@ -101,6 +150,8 @@ if len(a) == 3 and a[0] == '--put':
     put(a[1], a[2])
 elif len(a) == 2 and a[0] == '--kexec':
     kexec(a[1])
+elif len(a) in (2, 4) and a[0] == '--dump-flash':
+    dump_flash(a[1], *map(int, a[2:]))
 elif a and not a[0].startswith('--'):
     out, rc = run(a[0], float(a[1]) if len(a) > 1 else 10)
     print(out, end='')

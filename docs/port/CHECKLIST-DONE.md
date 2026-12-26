@@ -7,7 +7,7 @@ Note: bootloader version was never read. Nothing on it to keep (user).
 ## 2. ✅ Prove the way back (2026-12-25)
 A stock kernel was flashed with Heimdall and Android booted.
 Note: BOJJ2 kernel on the BOJJ3 system, the original BOJJ3 kernel is gone. Needs our patched Heimdall.
-The EFS backup was part of this and is still open: it is step 7 now.
+The EFS backup was part of this, done in step 7.
 
 ## 3. ✅ Our own code on the screen (2026-12-25)
 `port/shim.S` paints bands and gives Linux a framebuffer.
@@ -32,3 +32,13 @@ Verified: flashed #9 started #10 by kexec, shell answers, USB `configured`, scre
 `poweroff -f`: 0 A, screen dark.
 Note: kexec-tools not needed; the image is loaded whole, shim included, and the shim sets the screen up
 again. One flash (#9) was needed to get `CONFIG_KEXEC` onto the tablet. Next: step 7.
+
+## 7. ✅ Full read-only backup of the internal flash, EFS included (2026-12-26)
+`port/tabsh --dump-flash FILE`, with our own reader `port/p1onenand.c`. Copies: plan, Flash backup.
+Verified: two full dumps (all 2048 blocks with spare bytes, ~107 s each) have the same sha256; the KERNEL
+area is build #9 byte for byte; the SBL area says "Samsung Secondary Bootloader (SBL) v3.0".
+Note: not done with the kernel driver as planned. `onenand_samsung.c` in 6.18 has no device tree match, so
+the DTS node does nothing, and its probe sends an unlock to the flash. The reader runs on the
+flashed kernel through `/dev/mem`, and the only command it can send is "load page". Nothing was flashed.
+Block 1028 is unreadable: a known bad block, see the plan. EFS was copied raw, its files were not
+unpacked. Next: step 8.

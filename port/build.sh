@@ -8,8 +8,10 @@ mkdir -p "$O" "$OUT"
 [ -f "$K/drivers/tty/serial/earlycon-p1fb.c" ] || patch -d "$K" -p1 < "$P/0001-p1-bringup-markers-and-earlycon.patch"
 cp "$P/s5pv210-p1.dts" "$K/arch/arm/boot/dts/samsung/"
 make -s -C "$K" O="$O" INSTALL_HDR_PATH="$O/uapi" headers_install
-"${CROSS_COMPILE}gcc" -Os -Wall -marm -march=armv7-a -static -nostdlib -ffreestanding -fno-stack-protector \
-	-I"$O/uapi/include" -o "$OUT/p1kexec" "$P/p1kexec.c"
+for t in p1kexec p1onenand; do
+	"${CROSS_COMPILE}gcc" -Os -Wall -marm -march=armv7-a -static -nostdlib -ffreestanding -fno-stack-protector \
+		-I"$O/uapi/include" -o "$OUT/$t" "$P/$t.c"
+done
 cat > "$OUT/initramfs.list" <<L
 dir /bin 0755 0 0
 dir /dev 0755 0 0

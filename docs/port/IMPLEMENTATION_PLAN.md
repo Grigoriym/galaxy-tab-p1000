@@ -93,6 +93,18 @@ bml1 IBL+PBL, 2 PIT, 3 EFS, 4 SBL, 5 SBL2, 6 PARAM, **7 KERNEL**,
 8 RECOVERY, 9 FACTORYFS, 10 DBDATAFS, 11 CACHE, 12 MODEM (names from the
 PIT, in order; its sizes match the bml sizes below). Never flash 1, 4, 5.
 
+## Flash backup
+`~/firmware/galaxy-tab-p1000/onenand/dump1.bin` and `dump2.bin` (identical, `SHA256SUMS` beside them), taken
+2026-12-26 with our kernel #9 in KERNEL. **They hold the IMEI: never publish.** Only copies, on this PC.
+- Format: 2048 blocks of 64 pages, each page 4096 bytes + 128 spare bytes. Strip the spare before
+  comparing with a file: page n starts at n * 4224.
+- First block of each partition (256 KB blocks): IBL+PBL 0, PIT 1, EFS 2, SBL 42, SBL2 47, PARAM 52, KERNEL 72,
+  RECOVERY 102, FACTORYFS 132, DBDATAFS 1452, CACHE 1800, MODEM 1940, bad-block reserve 2004-2047.
+- Block 1028 (in FACTORYFS) is bad, the stock system uses 2042 instead. All other blocks read without errors.
+- EFS, PARAM and the file systems are in Samsung's own layer (FSR/STL), so they don't mount as they are.
+- Read again: `port/tabsh --dump-flash FILE [FIRST COUNT]` (blocks). Never run it on a kernel that has an
+  OneNAND driver: both would use the same chip registers.
+
 ## Read off the tablet over adb (2026-12-25)
 - ro.build.PDA P1000BOJJ3, built 2010-10-27, CSC P1000DTMJJ4 (DTM),
   `user/release-keys`, ro.secure 1, no su. ro.bootloader "unknown".
