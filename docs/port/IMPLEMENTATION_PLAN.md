@@ -203,7 +203,15 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
 - PMIC MAX8998: I2C on gpj4-0/gpj4-3, address 0x66. All supplies from `mach-p1.c` are in the DTS. LDO5, 6, 10 are on
   from the bootloader but not in `mach-p1.c`: not described, so nothing switches them off.
   **Linux switches off every supply without a user**: what must stay on (CPU, core) is `always-on`. LDO17 belongs to the panel driver.
-  Camera supplies are off and uncertain: LDO14 is 1.8 V in the stock boot log, 1.2 V in `mach-p1.c`.
+  Camera supplies are off. The front camera's (LDO11, 12, 13) are settled, the back one's not: LDO14 is 1.8 V in the stock boot log,
+  1.2 V in `mach-p1.c`.
+- **Front camera** (S5K6AAFX, answers since step 28): i2c-0 (gpd1-0, gpd1-1), 0x3c, standby gpb-0 and reset gpb-2, both active low,
+  24 MHz on gpe1-3 (`SCLK_CAM0` from `xusbxti`). Firmware API version 0x0001, revision 0x0107.
+  On: LDO11 (2.8 V), LDO12 (1.5 V), LDO13 (2.8 V), 50 us after each; standby high, 500 us; clock, 200 us; reset high, then 100 ms before
+  the first read. Off: the other way round, reset first. LDO12 is 1.5 V: a comment in `mach-p1.c` says 1.8, its table 1.5, and the old mainline
+  driver wants 1.4 to 1.6 for the core.
+  **No I2C on this bus while LDO11 is off**: the lines have no power then, each try waits 5 s ("timeout waiting for bus idle") and ends with EIO.
+  The back camera's enable and reset (gpj1-2, gpj1-5) are held low by the front one's pins in the DTS: one of its two possible chips has 0x3c too.
 - **CPU and core voltage**, from the table inside the stock BOJJ2 zImage, same as mainline's: 1000 MHz 1.25 V, 800 1.20,
   400 1.05, 200 and 100 0.95; core 1.10 V, 1.00 at 100 MHz. **Not from `downstream/`'s `cpu-freq.c`**: that is an
   overclocker's version (1.35 V at 1 GHz). The bootloader leaves 1.30 / 1.15 V at 800 MHz.

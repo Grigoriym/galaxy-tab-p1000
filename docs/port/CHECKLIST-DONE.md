@@ -222,3 +222,13 @@ Note: the backlog had it as a plain pin. It isn't: Samsung's code sends counted 
 dark, nobody may touch the tablet for a minute: the first run was spoiled by a touch that wasn't the script's, found by logging the touch events.
 Not tried: the dimmer level by eye.
 Next: step 28 (camera), or 21 when the converter is here.
+
+## 28. ✅ Front camera: does it answer? (2026-12-26)
+It does. The step "Camera" was split into 28 to 31 first, the back camera went to the backlog. Nothing flashed: test kernels #31 and #32 by kexec,
+then back to the flashed #30. The device tree has the camera now (not in #30), without a driver for it. Values and order: plan, Front camera.
+Verified: API version 0x0001 and revision 0x0107, six times out of six, each after off and on again. With power and clock on but the front chip in
+reset nobody is at 0x3c, so it isn't the back camera that answers. All camera supplies off afterwards, dashboard running.
+Note: "nothing at 0x3c while it is off" alone proves nothing, the whole bus is dead without LDO11; that's why the check in reset was added.
+Read by a small driver in `drivers/misc`, one on/read/off per read of a file in sysfs; taken out again, not in the repository.
+Not tried: the clean build without the test driver was built, not started.
+Next: step 29 (the driver), or 21 when the converter is here.

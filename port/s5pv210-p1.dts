@@ -393,6 +393,29 @@
 	status = "okay";
 };
 
+/* Both cameras are on this bus, port A and the same clock. Front one only: the back one is held in reset */
+&i2c0 {
+	status = "okay";
+
+	front_camera: camera@3c {
+		compatible = "samsung,s5k6aafx";
+		reg = <0x3c>;
+		clocks = <&clocks SCLK_CAM0>;
+		clock-names = "mclk";
+		assigned-clocks = <&clocks MOUT_CAM0>, <&clocks SCLK_CAM0>;
+		assigned-clock-parents = <&xusbxti>;
+		assigned-clock-rates = <0>, <24000000>;
+		pinctrl-names = "default", "active";
+		pinctrl-0 = <&front_camera_pins &back_camera_off &cam_port_a_clk_idle>;
+		pinctrl-1 = <&front_camera_pins &back_camera_off &cam_port_a_clk_active>;
+		vddio-supply = <&ldo11_reg>;
+		vdd_core-supply = <&ldo12_reg>;
+		vdda-supply = <&ldo13_reg>;
+		standby-gpios = <&gpb 0 GPIO_ACTIVE_LOW>;
+		reset-gpios = <&gpb 2 GPIO_ACTIVE_LOW>;
+	};
+};
+
 /*
  * The settings (size, direction, key row) are the stock kernel's, which it saved
  * in the chip's own memory. The driver only reads them.
@@ -416,6 +439,20 @@
 };
 
 &pinctrl0 {
+	front_camera_pins: front-camera-pins {
+		samsung,pins = "gpb-0", "gpb-2";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	/* CAM_MEGA_EN and its reset: one of the two possible chips has the front camera's address */
+	back_camera_off: back-camera-off-pins {
+		samsung,pins = "gpj1-2", "gpj1-5";
+		samsung,pin-function = <S5PV210_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-val = <0>;
+	};
+
 	touch_en: touch-en-pins {
 		samsung,pins = "gph2-1";
 		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
