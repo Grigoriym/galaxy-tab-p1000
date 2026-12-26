@@ -36,11 +36,11 @@ publishing needs the user's OK.
 
 USB charger (5 V) -> USB-C breakout (owned, has the 5.1k resistors) -> converter in the empty battery bay -> the red/black wires.
 - Measured 2026-12-26 by the fuel gauge: 0.1-0.35 A in normal use, 0.64 A at most with CPU, Wi-Fi and backlight 80 together
-  (readings every 0.5 s, so short peaks don't show). The current at a cold start is not measured.
+  (readings every 0.5 s, so short peaks don't show).
 - Converter: 5 V to 4.2 V leaves only 0.8 V, less after a cable. Many step-down modules need more, so a buck-boost one. Candidate:
   Pololu S9V11MA (#2869), 2-16 V in, 2.5-9 V out, 11-turn trimmer, 1.5 A. #5719 is the cheaper one, trimmer turns not stated.
   Not bought. 5 V in and not 12 V: the owned breakouts give 5 V, and a broken converter would put less on the battery wires.
 - Set it to 4.10 V without load: it may read up to 3 % high at light load, and 4.2 V is the limit. No protection against swapped + and -.
-- Before buying: does the tablet cold-start with the lab supply limited to 1.2 A?
+- Cold start with the lab supply limited to 1.2 A: works (user, 2026-12-26). So 1.5 A is enough.
 - Open: does it start by itself when power comes back, or must someone hold Power?
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; a cold start works.
