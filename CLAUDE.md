@@ -72,7 +72,7 @@ show (label data, connector) is in the Homebox entry.
   and is the starting point. Only the kernel partition gets flashed; **the
   bootloader is never touched** (that is the brick risk), so stock can
   be put back from download mode (USB port matters: `docs/port/IMPLEMENTATION_PLAN.md`).
-- **2026-12-26: not sent upstream** (kernel, postmarketOS), don't propose it again; instead this repository is made ready to be public.
+- **2026-12-26: not sent upstream** (kernel, postmarketOS), don't propose it again; instead this repository is public since that day: `github.com/Grigoriym/galaxy-tab-p1000`. Pushing only when the user asks.
   So nothing with the IMEI, serial number, keys or passwords gets committed, no built images or flash dumps, no Samsung files.
   Licences: Apache-2.0, `port/` GPL-2.0.
 
