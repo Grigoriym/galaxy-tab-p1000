@@ -134,7 +134,7 @@ func TestTouchFollowsThePicture(t *testing.T) {
 
 func TestButtonsAreOnTheScreenAndApart(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
-		for _, rs := range [][]image.Rectangle{homeTiles(), append(turnButtons(), brightnessCard)} {
+		for _, rs := range [][]image.Rectangle{homeTiles(), append(turnButtons(), brightnessCard), {clearButton(), pad()}} {
 			for i, r := range rs {
 				if !r.In(image.Rect(0, 0, W, bodyH)) || r.Dx() < 60 || r.Dy() < 60 {
 					t.Error(i, r)
@@ -348,6 +348,59 @@ func TestSystemScreen(t *testing.T) {
 					}
 				}
 			}
+		}
+	})
+}
+
+func TestKernelLog(t *testing.T) {
+	for record, want := range map[string]KernelLine{
+		"3,48,90949,-;CPU0: something\n SUBSYSTEM=cpu\n":  {3, .090949, "CPU0: something"},
+		"11,7,2000000,-;from a program, an error":         {3, 2, "from a program, an error"},
+		"5,1,0,-;Linux version 6.18.71 (me@my-pc) (gcc)":  {5, 0, "Linux version 6.18.71 (…) (gcc)"},
+		"6,1,0,-;usb0: HOST MAC 02:50:31:00:00:02":        {6, 0, "usb0: HOST MAC …"},
+		"6,1,0,-;wlan0: joined SSID='My home' on 11":      {6, 0, "wlan0: joined SSID='…"},
+		"6,1,0,-;from 192.168.0.75 to fe80::1ff:fe23 now": {6, 0, "from … to … now"},
+		"6,1,0,-;Firmware: 4.220.48, 14:48:19, a::b":      {6, 0, "Firmware: 4.220.48, 14:48:19, …"},
+	} {
+		if got, ok := kernelLine(record); !ok || got.level != want.level || math.Abs(got.seconds-want.seconds) > 1e-9 || got.text != want.text {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+	}
+	for _, s := range []string{"", "no record", "x,1,2,-;text", " SUBSYSTEM=cpu"} {
+		if _, ok := kernelLine(s); ok {
+			t.Error(s)
+		}
+	}
+	p := NewPainter(1, 1)
+	for _, l := range p.wrap(15, 100, "some words and a-very-long-one-without-any-space-in-it") {
+		if l == "" || p.width(15, l) > 100 {
+			t.Error(l)
+		}
+	}
+}
+
+func TestStrokeGoesWhereTheFingerWas(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		p := NewPainter(W, bodyH)
+		part, whole := make([]uint32, W*bodyH), make([]uint32, W*bodyH)
+		drawTouch(p, -1)
+		p.turned(part)
+		path := []Touch{{true, 100, 300}, {true, 200, 400}, {true, W - 1, H - 1}, {true, 300, 0}, {true, 0, H / 2}}
+		for i, to := range path {
+			p.turnedPart(part, stroke(p, path[max(i-1, 0)], to))
+		}
+		if p.RGBAAt(100, 300-headH) != named["yellow"] || p.RGBAAt(150, 350-headH) != named["green"] || p.RGBAAt(100, 400-headH) != card {
+			t.Error("not where it belongs")
+		}
+		for x := range W {
+			if c := p.RGBAAt(x, stripH-1); c != background {
+				t.Fatal("outside its place at ", x)
+			}
+		}
+		p.turnedPart(part, drawPlace(p, &path[1], -1))
+		p.turned(whole)
+		if !slices.Equal(part, whole) {
+			t.Error("a changed part was not copied")
 		}
 	})
 }

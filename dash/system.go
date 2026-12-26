@@ -6,15 +6,21 @@ import (
 	"image/color"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 )
 
 // The System screen: what the tablet says about itself. No network name and no addresses: it gets filmed.
-var systemPages = []string{"Live", "About"}
+var systemPages = []string{"Live", "About", "Log"}
+
+const systemLog = 2
 
 func drawSystem(p *Painter, page int, s *System, wait func()) {
 	p.rect(p.Bounds(), background)
-	for i, draw := range [][]func(*Painter, image.Rectangle, *System){{drawPower, drawProcessor, drawMemory, drawWifi}, {drawTabletCard, drawProgram, drawSupplies}}[page] {
+	kernel := func(p *Painter, r image.Rectangle, s *System) { drawKernel(p, r, s, wait) }
+	for i, draw := range [][]func(*Painter, image.Rectangle, *System){
+		{drawPower, drawProcessor, drawMemory, drawWifi}, {drawTabletCard, drawProgram, drawSupplies}, {kernel},
+	}[page] {
 		wait()
 		r := systemCards(page)[i]
 		p.box(r, 6, card)
@@ -26,11 +32,13 @@ func systemCards(page int) (out []image.Rectangle) {
 	places := [][]place{ // wide
 		{{"", 0, 0, 6, 6}, {"", 6, 0, 6, 6}, {"", 0, 6, 6, 6}, {"", 6, 6, 6, 6}},
 		{{"", 0, 0, 6, 7}, {"", 0, 7, 6, 5}, {"", 6, 0, 6, 12}},
+		{{"", 0, 0, 12, 12}},
 	}
 	if W < H {
 		places = [][]place{
 			{{"", 0, 0, 12, 5}, {"", 0, 5, 12, 5}, {"", 0, 10, 12, 5}, {"", 0, 15, 12, 5}},
 			{{"", 0, 0, 12, 7}, {"", 0, 7, 12, 5}, {"", 0, 12, 12, 8}},
+			{{"", 0, 0, 12, 20}},
 		}
 	}
 	for _, pl := range places[page] {
@@ -268,6 +276,11 @@ func exampleSystem() *System {
 		speeds: []speed{{1000, .12}, {800, .09}, {400, .05}, {200, .11}, {100, .63}},
 		kernel: "6.18.0", build: "#1, 1 Jan 2026", alpine: "3.0.0", uptime: 90000, own: 4000, cardUsed: 500, cardSize: 900, ownMemory: 40,
 		light: 40, lightMax: 80, fetched: Fetched{time.Now().Add(-12 * time.Second), 1100 * time.Millisecond, 2300 * time.Millisecond, 2}}
+	for i := range kernelLines {
+		s.log = append(s.log, KernelLine{6, float64(i) * 1.7, "usb 1-1: a made-up message, number " + strconv.Itoa(i)})
+	}
+	s.log[kernelLines-9] = KernelLine{3, 87, "mmc9: an error that is too long for one line, so that the picture shows how it goes on in the next one, below its beginning"}
+	s.log[kernelLines-4] = KernelLine{4, 95, "a-word-without-any-spaces-" + strings.Repeat("0123456789", 15)}
 	for i, n := range supplyNames {
 		s.supplies = append(s.supplies, supply{n.name, i < 6, 3.3})
 	}

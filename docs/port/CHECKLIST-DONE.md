@@ -171,4 +171,15 @@ Note: signal strength had been promised before it was read, and the usual comman
 the page. The Wi-Fi chip answers when asked directly, so no kernel change. With the USB cable in, the power shown is only the part the PC doesn't
 supply, the card says so. The touches had been scripted anew in each step: now `dash/touch.py`.
 Not tried: wide on the tablet (only pictures on the PC), the power card without the USB cable, `touch.py` in other directions than 270.
-Next: step 25, or 16.
+Next: step 25.
+
+## 25. ✅ Kernel log and touch test (2026-12-26)
+The log is the System screen's third page. Drawing got a tile of its own, Touch, since System's pages are swiped. Nothing flashed. How they work:
+plan, The dashboard.
+Verified on the tablet (upright) with messages written to `/dev/kmsg` and synthetic touches: level 6 in white, level 3 in red, one that came while the
+page was open showed up, an IP address in them became "…". Two swipes drew their lines at the height and between the ends they were sent to;
+Clear emptied the place, a tap on the header left it, and the dashboard still worked. System screen open: 18-23% CPU (one core), memory 69 MB
+a few minutes after the start.
+Note: the kernel's first line names who built it on which computer, so `user@host` is hidden too, not only addresses.
+Not tried: a real finger, wide on the tablet (only the tests and pictures on the PC).
+Next: step 16, or 21 when the converter is here.

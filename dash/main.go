@@ -89,6 +89,17 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("settings", Header{Now: d.Now, Screen: screenSettings}); err != nil {
 		return err
 	}
+	drawTouch(body, -1)
+	last := Touch{X: W / 4, Y: H / 2}
+	for i := range 30 {
+		at := Touch{X: W/4 + i*W/60, Y: H/2 + int(90*math.Sin(float64(i)/4))}
+		stroke(body, last, at)
+		last = at
+	}
+	drawPlace(body, &last, -1)
+	if err := save("touch", Header{Now: d.Now, Screen: screenTouch}); err != nil {
+		return err
+	}
 	for i, title := range systemPages {
 		drawSystem(body, i, exampleSystem(), func() {})
 		if err := save("system-"+title, Header{Now: d.Now, Screen: screenSystem, Page: i}); err != nil {
@@ -190,6 +201,8 @@ func run(g *Grafana, address string, screen int) {
 		from      Touch
 		pressed   = -1 // the tile or button under the finger
 		dragging  bool // the brightness
+		drawing   bool // on the Touch screen
+		drawn     Touch
 		fromPos   float64
 		speed     float64 // pixels per second
 		lastX     int
@@ -211,6 +224,8 @@ func run(g *Grafana, address string, screen int) {
 			drawHome(body, pressed)
 		case screen == screenSettings:
 			drawSettings(body, brightness, pressed)
+		case screen == screenTouch:
+			drawTouch(body, pressed)
 		case screen == screenSystem && system != nil:
 			copyStrip(fb, stride, system, int(math.Round(pos)))
 			return
@@ -238,6 +253,14 @@ func run(g *Grafana, address string, screen int) {
 			copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
 		}
 	}
+	sketch := func(path []Touch) {
+		for _, t := range path {
+			body.turnedPart(bodyPic, stroke(body, drawn, t))
+			drawn = t
+		}
+		body.turnedPart(bodyPic, drawPlace(body, &drawn, -1))
+		copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
+	}
 	drop := func() { // the slider is let go
 		if dragging {
 			dragging = false
@@ -251,6 +274,7 @@ func run(g *Grafana, address string, screen int) {
 	}
 	open := func(s int) {
 		drop()
+		drawing = false
 		left[screen] = math.Round(pos/float64(W)) * float64(W)
 		screen, pos, pressed, sliding = s, left[s], -1, false
 		if systemOpen.Store(s == screenSystem); s == screenSystem {
@@ -281,6 +305,7 @@ func run(g *Grafana, address string, screen int) {
 		}
 	}
 	w := float64(W)
+	var path []Touch
 	const slideTime = 220 * time.Millisecond
 	tick := time.NewTicker(time.Second)
 	show()
@@ -317,8 +342,10 @@ func run(g *Grafana, address string, screen int) {
 				show()
 			}
 		case t := <-touch:
-			for down && t.Down && len(touch) > 0 { // only the newest place counts
+			path = append(path[:0], t)
+			for down && t.Down && len(touch) > 0 { // only the newest place counts, except for drawing
 				t = <-touch
+				path = append(path, t)
 			}
 			at := time.Now()
 			if t.Down && !down {
@@ -334,6 +361,12 @@ func run(g *Grafana, address string, screen int) {
 						setLight(t.X)
 					}
 					press(hit(turnButtons(), t.X, inBody))
+				case screenTouch:
+					if drawing = image.Pt(t.X, inBody).In(pad()); drawing {
+						drawn = t
+						sketch(path)
+					}
+					press(hit([]image.Rectangle{clearButton()}, t.X, inBody)) // clears at once
 				}
 			} else if down { // also when it goes up: the last moves may have been skipped above
 				if max(t.X-from.X, from.X-t.X, t.Y-from.Y, from.Y-t.Y) > 20 {
@@ -342,6 +375,9 @@ func run(g *Grafana, address string, screen int) {
 				}
 				if dragging {
 					setLight(t.X)
+				}
+				if drawing {
+					sketch(path)
 				}
 				if swiped(screen) != nil && t.X != lastX {
 					if dt := at.Sub(lastTouch).Seconds(); dt > 0 {
@@ -353,7 +389,7 @@ func run(g *Grafana, address string, screen int) {
 				}
 			}
 			if down && !t.Down {
-				down = false
+				down, drawing = false, false
 				drop()
 				if !moved && from.Y < headH && screen != screenHome {
 					open(screenHome)
@@ -365,6 +401,8 @@ func run(g *Grafana, address string, screen int) {
 					if degrees != turn {
 						turnTo(degrees, address)
 					}
+				} else if screen == screenTouch {
+					press(-1)
 				} else if swiped(screen) != nil {
 					if at.Sub(lastTouch) > 100*time.Millisecond {
 						speed = 0

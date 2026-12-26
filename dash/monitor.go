@@ -59,6 +59,7 @@ type System struct {
 	supplies              []supply
 	light, lightMax       float64
 	fetched               Fetched
+	log                   []KernelLine // the newest last
 }
 
 // Fetched: how the talk with Grafana goes
@@ -77,6 +78,7 @@ type Monitor struct {
 	down, up   float64
 	count      int
 	fetchState *atomic.Pointer[Fetched]
+	kmsg       int // the open kernel log, below 0: there is none
 }
 
 func (m *Monitor) read(file string) string {
@@ -303,15 +305,24 @@ func watch(m *Monitor, out chan<- [][]uint32, spare <-chan [][]uint32, open, mov
 			time.Sleep(20 * time.Millisecond)
 		}
 	}
+	var kernelPic []uint32 // drawn only when something is new, it is a lot of text
 	draw := func() {
 		m.look()
+		news := m.readKernel()
 		if m.channel = ""; len(m.history) > 0 && !math.IsNaN(m.history[len(m.history)-1].signal) {
 			m.channel = wifiChannel()
 		}
 		pics := <-spare
 		for i := range systemPages {
+			if i == systemLog && !news && kernelPic != nil {
+				copy(pics[i], kernelPic)
+				continue
+			}
 			drawSystem(body, i, &m.System, wait)
 			body.turned(pics[i])
+			if i == systemLog {
+				kernelPic = append(kernelPic[:0], pics[i]...)
+			}
 		}
 		wait()
 		out <- pics

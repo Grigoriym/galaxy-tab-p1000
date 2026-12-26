@@ -414,8 +414,8 @@ func drawHeader(p *Painter, h Header) {
 	titles := swiped(h.Screen)
 	if titles != nil {
 		p.text(W/2, middle+21, 0, 17, bright, titles[h.Page])
-	} else if h.Screen == screenSettings {
-		p.text(W/2, middle+27, 0, 22, bright, "Settings")
+	} else if i := slices.IndexFunc(apps, func(a app) bool { return a.screen == h.Screen }); i >= 0 {
+		p.text(W/2, middle+27, 0, 22, bright, apps[i].title)
 	}
 	for i := range titles {
 		c := gridColor

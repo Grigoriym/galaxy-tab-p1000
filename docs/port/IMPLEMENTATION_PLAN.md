@@ -100,11 +100,14 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - It asks Grafana, without login, for the dashboard (`/api/dashboards/uid/desk`) and sends all its queries in one request
   (`/api/ds/query`) every minute. It fills in `${room:json}` itself: Grafana's server doesn't, only its page does.
 - It starts with the dashboard. A tap on the header, or the Home or Back key below the screen: the home screen, with tiles for
-  Dashboard, Settings and System. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`; one with
+  Dashboard, Settings, System and Touch. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`; one with
   several pages to swipe: `swiped`.
-- System: Live (power, processor, memory, Wi-Fi, the last 5 minutes) and About. `monitor.go` reads the values every 2 s all the time and draws
-  only while the screen is open (~15% CPU then). `system.go` draws; `dash-pc -png` shows it with made-up values. No network name or addresses
+- System: Live (power, processor, memory, Wi-Fi, the last 5 minutes), About and Log. `monitor.go` reads the values every 2 s all the time and draws
+  only while the screen is open (~20% CPU then). `system.go` draws; `dash-pc -png` shows it with made-up values. No network name or addresses
   on it, the user films it. Left out because they mean nothing here: battery percent and temperature. No sensor reports the processor's.
+- Log (`kernel.go`): the kernel's latest messages from `/dev/kmsg`, errors in red. MAC and IP addresses, what follows "ssid" and `user@host` become "…"
+  (`private`). Redrawn only when there is a new one. Try it: `echo "<3>text" > /dev/kmsg` on the tablet, 3 is an error.
+- Touch (`scratch.go`): draws the finger's path, a dot for each report, and says where it is, in the same pixels as `dash/touch.py`.
 - Settings keep `/etc/dash-brightness` (4-80, set again at every start) and `/etc/dash-turn`. Turning starts the program again.
 - Which way up: Settings, or `/etc/dash-turn` on the tablet, 0, 90, 180 or 270, then `pkill -x dash`. 270 is tall with the dock connector
   down (in use since 2026-12-26, the user confirmed it), 0 is wide with it on the right. Without the file: 0.
