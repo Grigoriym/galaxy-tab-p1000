@@ -176,13 +176,22 @@ func (b Backlight) set(brightness float64) {
 	}
 }
 
+// blank switches the whole panel off and on, with its backlight. Takes about 0.3 s. Drawing goes on meanwhile.
+func blank(off bool) error {
+	n := "0"
+	if off {
+		n = "4"
+	}
+	return os.WriteFile("/sys/class/graphics/fb0/blank", []byte(n), 0)
+}
+
 // keep writes a setting so that a power cut leaves the old or the new one, never half of it
-func keep(file string, n int) error {
+func keep(file string, what any) error {
 	f, err := os.Create(file + ".new")
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(f, n)
+	fmt.Fprintln(f, what)
 	err = f.Sync()
 	if e := f.Close(); err == nil {
 		err = e

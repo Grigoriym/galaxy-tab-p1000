@@ -116,7 +116,11 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - Log (`kernel.go`): the kernel's latest messages from `/dev/kmsg`, errors in red. MAC and IP addresses, what follows "ssid" and `user@host` become "…"
   (`private`). Redrawn only when there is a new one. Try it: `echo "<3>text" > /dev/kmsg` on the tablet, 3 is an error.
 - Touch (`scratch.go`): draws the finger's path, a dot for each report, and says where it is, in the same pixels as `dash/touch.py`.
-- Settings keep `/etc/dash-brightness` (4-80, set again at every start) and `/etc/dash-turn`. Turning starts the program again.
+- Settings keep `/etc/dash-brightness` (4-80, set again at every start), `/etc/dash-turn` and `/etc/dash-night`. Turning starts the program again.
+- Dark at night (`night.go`, off until switched on in Settings): the whole panel is off between two times, by Grafana's clock and time zone.
+  A touch or a key only wakes it; after a minute without one it goes back to the dashboard and dark. Before the first answer
+  from Grafana it stays on. The file, `23:00 07:00 on`, is read only at the start: `pkill -x dash` after changing it by hand.
+- Restart and Switch off in Settings ask once more; they run Alpine's `reboot` and `poweroff`, so the card is unmounted first.
 - Which way up: Settings, or `/etc/dash-turn` on the tablet, 0, 90, 180 or 270, then `pkill -x dash`. 270 is tall with the dock connector
   down (in use since 2026-12-26, the user confirmed it), 0 is wide with it on the right. Without the file: 0.
   Tall pages have their own layout. On the PC: `dash-pc -turn 270 -png DIR`.
@@ -127,7 +131,7 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - 16 s from kernel start to a complete picture, ~6% CPU, 39 MB (the whole tablet: 81 of 572 MB). No answer for 2.5 minutes: a red
   "No answer since" at the top, the old picture stays.
 - Usual check once in a while, not a step and nothing waits for it: `uptime`, `VmRSS` in `/proc/$(pidof dash)/status` (29 MB at the start, 43
-  after an hour of use; since step 24 62 after an hour, 78 at the most; well above 85 would be a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 19:09.
+  after an hour of use; since step 24 62 after an hour, 78 at the most; well above 85 would be a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 21:22 (step 26).
 - To test without a finger: `dash/touch.py` (taps, swipes, pictures of the screen; it writes to `/dev/input/event0` and reads `/dev/fb0`). Wait for "first complete picture" in the
   *new* log first: right after an install the old one is still there, and touches get lost.
 - Grafana's own page for comparison, on the dev PC: headless Firefox over Marionette works, headless Brave never finishes on it.
@@ -169,6 +173,7 @@ look for that line in `dmesg` first.
 **Screen** (since build #29): Exynos DRM with our panel driver, `port/0004-*.patch` (CMC623, LVDS, panel, backlight in one) and
 `port/0005-*.patch` (the bootloader sends the picture through the processor's image enhancer, mDNIe; the driver takes the direct path).
 `/dev/fb0` is as before (1024x600 BGRX, 4096 bytes a line).
+- Is it on? `/sys/class/drm/card0-DPI-1/dpms`. Not `fb0/blank`: that says 4 (off) after a start although the panel is on.
 - Panel off: `echo 4 > /sys/class/graphics/fb0/blank`, on: `echo 0 > ...`, back after ~0.3 s with the same picture. Programs can go on drawing.
   Saves ~0.35 A on top of the backlight's ~0.3 A at 80 (differences, USB cable in).
 - While it is off the display controller has no clock: don't read its registers (`p1regs mem f8000000`), that probably hangs (not tried).

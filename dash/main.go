@@ -14,6 +14,7 @@ import (
 	"math"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
@@ -85,7 +86,7 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("home", Header{Now: d.Now, Screen: screenHome}); err != nil {
 		return err
 	}
-	drawSettings(body, .56, -1)
+	drawSettings(body, Settings{.56, Night{true, 23 * 60, 7 * 60}, 1}, -1)
 	if err := save("settings", Header{Now: d.Now, Screen: screenSettings}); err != nil {
 		return err
 	}
@@ -185,7 +186,15 @@ func run(g *Grafana, address string, screen int) {
 	}
 	clear(fb)
 	body, bodyPic := NewPainter(W, bodyH), make([]uint32, W*bodyH) // of the screens besides the dashboard
+	// The program before this one may have ended in the dark
+	if err := blank(false); err != nil {
+		log.Print("screen on: ", err)
+	}
 	light, brightness := openBacklight()
+	night, err := readNight(nightFile)
+	if err != nil {
+		log.Print(nightFile, ": ", err)
+	}
 
 	var (
 		pics      [][]uint32 // the dashboard's pages
@@ -211,6 +220,12 @@ func run(g *Grafana, address string, screen int) {
 		slideTo   float64
 		slideAt   time.Time
 		sliding   bool
+		sure      = -1 // the button that waits for a second tap
+		sureAt    time.Time
+		dark      bool // night: the panel is off
+		waking    bool // the finger that woke it is still down
+		used      = time.Now()
+		leaving   bool // the tablet stops
 	)
 	now := func() time.Time {
 		if clockAt.IsZero() {
@@ -220,10 +235,12 @@ func run(g *Grafana, address string, screen int) {
 	}
 	show := func() {
 		switch {
+		case leaving:
+			return
 		case screen == screenHome:
 			drawHome(body, pressed)
 		case screen == screenSettings:
-			drawSettings(body, brightness, pressed)
+			drawSettings(body, Settings{brightness, night, sure}, pressed)
 		case screen == screenTouch:
 			drawTouch(body, pressed)
 		case screen == screenSystem && system != nil:
@@ -274,7 +291,7 @@ func run(g *Grafana, address string, screen int) {
 	}
 	open := func(s int) {
 		drop()
-		drawing = false
+		drawing, sure = false, -1
 		left[screen] = math.Round(pos/float64(W)) * float64(W)
 		screen, pos, pressed, sliding = s, left[s], -1, false
 		if systemOpen.Store(s == screenSystem); s == screenSystem {
@@ -304,6 +321,48 @@ func run(g *Grafana, address string, screen int) {
 			header(h)
 		}
 	}
+	settle := func(i int) { // a button of the settings was tapped
+		pressed = -1
+		t, n, o := inCard(i)
+		if o >= 0 && o == sure {
+			leaving, sure = true, -1
+			log.Print(powerButton[o].now)
+			drawLeaving(body, powerButton[o].now)
+			body.turned(bodyPic)
+			copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
+			if out, err := exec.Command(powerButton[o].command).CombinedOutput(); err != nil {
+				log.Print(powerButton[o].command, ": ", err, " ", string(out))
+				leaving = false
+				show()
+			}
+			return
+		}
+		sure, sureAt = o, time.Now()
+		if n >= 0 {
+			night = night.tapped(n)
+			if err := keep(nightFile, night); err != nil {
+				log.Print(err)
+			}
+		}
+		show()
+		if t >= 0 && turns[t].degrees != turn {
+			turnTo(turns[t].degrees, address)
+		}
+	}
+	sleep := func() { // or wake
+		off := night.at(now()) && time.Since(used) > nightWait
+		if off == dark || leaving || off && (down || sliding) {
+			return
+		}
+		if off && screen != screenDashboard {
+			open(screenDashboard)
+			refreshHeader()
+		}
+		if err := blank(off); err != nil {
+			log.Print("screen: ", err)
+		}
+		dark = off
+	}
 	w := float64(W)
 	var path []Touch
 	const slideTime = 220 * time.Millisecond
@@ -317,9 +376,18 @@ func run(g *Grafana, address string, screen int) {
 		}
 		select {
 		case <-stop:
-			restore()
+			if dark {
+				blank(false)
+			}
+			if !leaving { // else the last picture stays
+				restore()
+			}
 			return
 		case <-tick.C:
+			if sure >= 0 && !down && time.Since(sureAt) > sureWait {
+				sure = -1
+				show()
+			}
 		case n := <-news:
 			if n.pics != nil {
 				if pics == nil {
@@ -348,6 +416,14 @@ func run(g *Grafana, address string, screen int) {
 				path = append(path, t)
 			}
 			at := time.Now()
+			used = at
+			if leaving {
+				break
+			}
+			if dark || waking { // this touch only wakes it
+				waking = t.Down
+				break
+			}
 			if t.Down && !down {
 				down, moved, from = true, false, t
 				inBody := t.Y - headH
@@ -360,7 +436,7 @@ func run(g *Grafana, address string, screen int) {
 					if dragging = brightness >= 0 && image.Pt(t.X, inBody).In(brightnessCard); dragging {
 						setLight(t.X)
 					}
-					press(hit(turnButtons(), t.X, inBody))
+					press(hit(settingsButtons(), t.X, inBody))
 				case screenTouch:
 					if drawing = image.Pt(t.X, inBody).In(pad()); drawing {
 						drawn = t
@@ -396,11 +472,7 @@ func run(g *Grafana, address string, screen int) {
 				} else if screen == screenHome && pressed >= 0 {
 					open(apps[pressed].screen)
 				} else if screen == screenSettings && pressed >= 0 {
-					degrees := turns[pressed].degrees
-					press(-1)
-					if degrees != turn {
-						turnTo(degrees, address)
-					}
+					settle(pressed)
 				} else if screen == screenTouch {
 					press(-1)
 				} else if swiped(screen) != nil {
@@ -419,7 +491,8 @@ func run(g *Grafana, address string, screen int) {
 			}
 			moving.Store(down || sliding)
 		case k := <-keys:
-			if (k == keyHome || k == keyBack) && screen != screenHome {
+			used = time.Now()
+			if !dark && !leaving && (k == keyHome || k == keyBack) && screen != screenHome {
 				open(screenHome)
 				moving.Store(down)
 			}
@@ -432,9 +505,10 @@ func run(g *Grafana, address string, screen int) {
 				moving.Store(false)
 			}
 		}
-		if !down && !sliding {
+		if !down && !sliding && !leaving {
 			refreshHeader()
 		}
+		sleep()
 	}
 }
 

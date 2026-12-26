@@ -197,3 +197,13 @@ new screen would have become `/dev/fb1`. `shim.S` now switches the display clock
 After the flash it started from the bootloader by itself: chip settings the same, dashboard complete after 17 s.
 Not tried: a start after the power was off, an image older than #29 by kexec from #29.
 Next: step 21 when the converter is here. 19 waits for the user's decision; the rest is in the backlog.
+
+## 26. ✅ Dark at night, restart and switch off (2026-12-26)
+Two new cards in Settings, from the backlog while the converter is on its way. Nothing flashed. How they work: plan, The dashboard.
+Verified on the tablet (upright) with synthetic touches: hours set by tapping, dark a minute after the last touch, a tap on the header while dark
+only woke it and didn't open the home screen; on by itself when the night ended; ended while dark, the program leaves the panel on. "Really switch
+off?" goes away after 5 s. Restart: card unmounted cleanly, back after ~24 s, the hours kept. Left switched off, 23:00 to 07:00: the user switches
+the tablet off at night until the converter is here.
+Note: `fb0/blank` says off after a start although the panel is on, the kernel begins with that value: `dpms` tells the truth.
+Not tried: Switch off (someone has to be there to switch it on again), a real finger while the panel is off, wide on the tablet.
+Next: step 21 when the converter is here. 19 waits for the user's decision; the rest is in the backlog.

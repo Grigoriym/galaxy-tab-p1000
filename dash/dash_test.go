@@ -82,11 +82,11 @@ func TestPartIsTheSameAsTheWhole(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
 		p := NewPainter(W, bodyH)
 		part, whole := make([]uint32, W*bodyH), make([]uint32, W*bodyH)
-		drawSettings(p, .2, -1)
+		drawSettings(p, Settings{.2, Night{}, -1}, -1)
 		p.turned(part)
 		drawBrightness(p, .9)
 		p.turnedPart(part, brightnessCard)
-		drawSettings(p, .9, -1)
+		drawSettings(p, Settings{.9, Night{}, -1}, -1)
 		p.turned(whole)
 		if !slices.Equal(part, whole) {
 			t.Error("different")
@@ -134,7 +134,7 @@ func TestTouchFollowsThePicture(t *testing.T) {
 
 func TestButtonsAreOnTheScreenAndApart(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
-		for _, rs := range [][]image.Rectangle{homeTiles(), append(turnButtons(), brightnessCard), {clearButton(), pad()}} {
+		for _, rs := range [][]image.Rectangle{homeTiles(), append(settingsButtons(), brightnessCard), {clearButton(), pad()}} {
 			for i, r := range rs {
 				if !r.In(image.Rect(0, 0, W, bodyH)) || r.Dx() < 60 || r.Dy() < 60 {
 					t.Error(i, r)
@@ -162,6 +162,62 @@ func TestBrightness(t *testing.T) {
 			t.Error(l, got)
 		}
 	}
+}
+
+func TestNight(t *testing.T) {
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 26, h, m, 0, 0, time.UTC) }
+	over, within := Night{true, 23 * 60, 7 * 60}, Night{true, 60, 6*60 + 30}
+	for _, c := range []struct {
+		n    Night
+		t    time.Time
+		want bool
+	}{{over, at(22, 59), false}, {over, at(23, 0), true}, {over, at(0, 0), true}, {over, at(6, 59), true}, {over, at(7, 0), false},
+		{within, at(0, 59), false}, {within, at(1, 0), true}, {within, at(6, 29), true}, {within, at(6, 30), false},
+		{Night{true, 60, 60}, at(1, 0), false}, {Night{false, 0, 1439}, at(1, 0), false}, {over, time.Time{}, false}} {
+		if got := c.n.at(c.t); got != c.want {
+			t.Error(c.n, c.t, got)
+		}
+	}
+	if n := (Night{true, 0, day - nightStep}).tapped(fromEarlier).tapped(toLater).tapped(nightSwitch); n != (Night{false, day - nightStep, 0}) {
+		t.Error(n)
+	}
+	file := filepath.Join(t.TempDir(), "night")
+	if n, err := readNight(file); err != nil || n.on {
+		t.Error(n, err)
+	}
+	if err := keep(file, over); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := readNight(file); err != nil || n != over {
+		t.Error(n, err)
+	}
+	for _, s := range []string{"", "23:00 07:00", "24:00 07:00 on", "23:00 07:00 maybe"} {
+		if n, err := parseNight(s); err == nil {
+			t.Error(s, n)
+		}
+	}
+}
+
+func TestEachSettingsButtonHasItsCard(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		if a, b, c := inCard(-1); a != -1 || b != -1 || c != -1 {
+			t.Error("none")
+		}
+		for i, r := range settingsButtons() {
+			turn, night, power := inCard(i)
+			in := map[int]image.Rectangle{turn: turnCard}
+			if night >= 0 {
+				in = map[int]image.Rectangle{night: nightCard}
+			} else if power >= 0 {
+				in = map[int]image.Rectangle{power: powerCard}
+			}
+			for n, c := range in {
+				if n < 0 || !r.In(c) {
+					t.Error(i, r, c)
+				}
+			}
+		}
+	})
 }
 
 func TestWideAndTallShowTheSamePanels(t *testing.T) {

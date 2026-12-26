@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 )
 
 // The screens besides the dashboard. Everything here is relative to the body, below the header.
@@ -103,11 +104,48 @@ func iconHome(p *Painter, x, y float64, c color.RGBA) {
 
 // Settings: one card each
 
-var brightnessCard, turnCard image.Rectangle
+var brightnessCard, turnCard, nightCard, powerCard image.Rectangle
 
 func layoutSettings() {
-	brightnessCard = image.Rect(margin, margin, W-margin, 168)
-	turnCard = image.Rect(margin, 176, W-margin, 456)
+	if W < H {
+		brightnessCard = image.Rect(margin, margin, W-margin, 168)
+		turnCard = image.Rect(margin, 176, W-margin, 456)
+		nightCard = image.Rect(margin, 464, W-margin, 696)
+		powerCard = image.Rect(margin, 704, W-margin, 804)
+		return
+	}
+	const middle = 460
+	brightnessCard = image.Rect(margin, margin, middle, 168)
+	nightCard = image.Rect(margin, 176, middle, 408)
+	turnCard = image.Rect(middle+margin, margin, W-margin, 288)
+	powerCard = image.Rect(middle+margin, 296, W-margin, 408)
+}
+
+// Settings is what the screen shows
+type Settings struct {
+	brightness float64 // 0 to 1, below 0 if there is no backlight to control
+	night      Night
+	sure       int // the button that waits for a second tap, of powerButtons, -1 for none
+}
+
+// settingsButtons: those of all cards. inCard tells whose one is.
+func settingsButtons() []image.Rectangle {
+	return slices.Concat(turnButtons(), nightButtons(), powerButtons())
+}
+
+func inCard(i int) (turn, night, power int) {
+	turn, night, power = -1, -1, -1
+	n, m := len(turns), len(nightButtons())
+	switch {
+	case i < 0:
+	case i < n:
+		turn = i
+	case i < n+m:
+		night = i - n
+	default:
+		power = i - n - m
+	}
+	return
 }
 
 // the places the slider's knob can be, from left to right
@@ -133,11 +171,13 @@ func turnButtons() (out []image.Rectangle) {
 	return
 }
 
-// drawSettings: brightness from 0 to 1, below 0 if there is no backlight to control
-func drawSettings(p *Painter, brightness float64, pressed int) {
+func drawSettings(p *Painter, s Settings, pressed int) {
+	turn, night, power := inCard(pressed)
 	p.rect(p.Bounds(), background)
-	drawBrightness(p, brightness)
-	drawTurns(p, pressed)
+	drawBrightness(p, s.brightness)
+	drawTurns(p, turn)
+	drawNight(p, s.night, night)
+	drawOff(p, s.sure, power)
 }
 
 func drawBrightness(p *Painter, brightness float64) {
