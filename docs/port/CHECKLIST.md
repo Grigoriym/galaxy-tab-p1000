@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 18 / 21 (17 and 18 dropped) · **Current step:** 16 (21 waits for the converter)
+**Progress:** 19 / 23 (17 and 18 dropped) · **Current step:** 25 (16 is open too, 21 waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -10,6 +10,7 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | 16 | Real display driver | - | look at it |
 | 19 | ⛔ Sending the port upstream | - | decision |
 | 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
+| 25 | Kernel log and touch test on the System screen | - | try it |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
 
@@ -50,12 +51,19 @@ charging circuit get along? 5. Pull the plug and put it back. 6. Build it in, in
 Verify: with the lab supply gone, 10 minutes of full load without a restart, 4.0-4.2 V at the board, converter not hot; it starts by
 itself when the wall plug is pulled and put back.
 
+## 25. Kernel log and touch test on the System screen
+
+Agreed with step 24 (2026-12-26), split off so that Live and About came first. A third page with the kernel's latest messages, errors
+in red, and a place to draw with the finger that shows the coordinates (swiping sideways must not fight with drawing: own screen or tile).
+No network name and no addresses on the screen, it gets filmed: the kernel log can contain them.
+Verify: a message written to `/dev/kmsg` shows up, one with error level in red; a synthetic swipe draws a line where it was sent.
+
 ## Backlog
 
 Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it. The real display driver
 came up in the same talk, it is step 16.
 
 - **Night mode**: dim or switch off the backlight at night, a touch wakes it.
-- **More in Settings** (step 22 made the page): night mode, Wi-Fi, restart, and a line with address, uptime and memory.
-- **More apps** on the home screen: the user may want some, none named yet.
+- **More in Settings** (step 22 made the page): night mode, Wi-Fi, restart. Uptime and memory are on the System screen since step 24.
+- **More apps** on the home screen: the user may want some, none named yet besides System (step 24).
 - **Light behind the keys** below the screen (gpd0-0, not described yet): Home and Back work but can't be seen in the dark.

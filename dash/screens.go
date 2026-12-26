@@ -11,6 +11,8 @@ const (
 	screenHome = iota
 	screenDashboard
 	screenSettings
+	screenSystem
+	screenCount
 )
 
 type app struct {
@@ -23,6 +25,20 @@ type app struct {
 var apps = []app{
 	{"Dashboard", screenDashboard, iconDashboard},
 	{"Settings", screenSettings, iconSettings},
+	{"System", screenSystem, iconSystem},
+}
+
+// swiped: the titles of a screen's pages, none if it has only one
+func swiped(screen int) (titles []string) {
+	switch screen {
+	case screenDashboard:
+		for _, p := range pages {
+			titles = append(titles, p.title)
+		}
+	case screenSystem:
+		return systemPages
+	}
+	return
 }
 
 func homeTiles() (out []image.Rectangle) {

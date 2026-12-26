@@ -89,6 +89,12 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("settings", Header{Now: d.Now, Screen: screenSettings}); err != nil {
 		return err
 	}
+	for i, title := range systemPages {
+		drawSystem(body, i, exampleSystem(), func() {})
+		if err := save("system-"+title, Header{Now: d.Now, Screen: screenSystem, Page: i}); err != nil {
+			return err
+		}
+	}
 	for i, pg := range pages {
 		drawPage(body, i, d, func() {})
 		if err := save(fmt.Sprintf("%d-%s", i+1, pg.title), Header{Now: d.Now, Screen: screenDashboard, Page: i, Status: d.span()}); err != nil {
@@ -135,7 +141,20 @@ func run(g *Grafana, address string, screen int) {
 		}
 		spare <- pics
 	}
-	go fetch(g, news, spare, &moving)
+	var fetched atomic.Pointer[Fetched]
+	go fetch(g, news, spare, &moving, &fetched)
+
+	systemNews, systemSpare := make(chan [][]uint32), make(chan [][]uint32, 2)
+	var systemOpen atomic.Bool
+	opened := make(chan struct{}, 1)
+	for range 2 {
+		pics := make([][]uint32, len(systemPages))
+		for i := range pics {
+			pics[i] = make([]uint32, W*bodyH)
+		}
+		systemSpare <- pics
+	}
+	go watch(&Monitor{started: time.Now(), fetchState: &fetched}, systemNews, systemSpare, &systemOpen, &moving, opened)
 
 	// One core: the thread that moves the picture goes first when data is being read or drawn meanwhile
 	runtime.GOMAXPROCS(2)
@@ -158,9 +177,11 @@ func run(g *Grafana, address string, screen int) {
 	light, brightness := openBacklight()
 
 	var (
-		pics      [][]uint32
+		pics      [][]uint32 // the dashboard's pages
+		system    [][]uint32 // the System screen's
 		span      string
-		pos       float64 // left edge of what is shown, in pixels from the first page's
+		pos       float64              // left edge of what is shown, in pixels from the first page's
+		left      [screenCount]float64 // pos of the screens that aren't shown
 		clock     time.Time
 		clockAt   time.Time // when clock was right, by the tablet's own running time
 		good      time.Time // last answer, by clock
@@ -190,7 +211,10 @@ func run(g *Grafana, address string, screen int) {
 			drawHome(body, pressed)
 		case screen == screenSettings:
 			drawSettings(body, brightness, pressed)
-		case pics != nil:
+		case screen == screenSystem && system != nil:
+			copyStrip(fb, stride, system, int(math.Round(pos)))
+			return
+		case screen == screenDashboard && pics != nil:
 			copyStrip(fb, stride, pics, int(math.Round(pos)))
 			return
 		default: // the header says what it waits for
@@ -227,8 +251,14 @@ func run(g *Grafana, address string, screen int) {
 	}
 	open := func(s int) {
 		drop()
-		pos = math.Round(pos/float64(W)) * float64(W)
-		screen, pressed, sliding = s, -1, false
+		left[screen] = math.Round(pos/float64(W)) * float64(W)
+		screen, pos, pressed, sliding = s, left[s], -1, false
+		if systemOpen.Store(s == screenSystem); s == screenSystem {
+			select {
+			case opened <- struct{}{}:
+			default:
+			}
+		}
 		show()
 	}
 	refreshHeader := func() {
@@ -239,7 +269,9 @@ func run(g *Grafana, address string, screen int) {
 			h.Status, h.Bad = "No answer since "+good.Format("15:04"), true
 		}
 		if screen != screenDashboard {
-			h.Page = 0
+			if swiped(screen) == nil {
+				h.Page = 0
+			}
 			if !h.Bad {
 				h.Status = ""
 			}
@@ -276,6 +308,14 @@ func run(g *Grafana, address string, screen int) {
 					show()
 				}
 			}
+		case p := <-systemNews:
+			if system != nil {
+				systemSpare <- system
+			}
+			system = p
+			if screen == screenSystem {
+				show()
+			}
 		case t := <-touch:
 			for down && t.Down && len(touch) > 0 { // only the newest place counts
 				t = <-touch
@@ -285,7 +325,7 @@ func run(g *Grafana, address string, screen int) {
 				down, moved, from = true, false, t
 				inBody := t.Y - headH
 				switch screen {
-				case screenDashboard:
+				case screenDashboard, screenSystem:
 					sliding, fromPos, lastX, lastTouch, speed = false, pos, t.X, at, 0
 				case screenHome:
 					press(hit(homeTiles(), t.X, inBody))
@@ -303,12 +343,12 @@ func run(g *Grafana, address string, screen int) {
 				if dragging {
 					setLight(t.X)
 				}
-				if screen == screenDashboard && t.X != lastX {
+				if swiped(screen) != nil && t.X != lastX {
 					if dt := at.Sub(lastTouch).Seconds(); dt > 0 {
 						speed = .6*speed + .4*float64(lastX-t.X)/dt
 					}
 					lastX, lastTouch = t.X, at
-					pos = max(0, min(fromPos+float64(from.X-t.X), float64((len(pages)-1)*W)))
+					pos = max(0, min(fromPos+float64(from.X-t.X), float64((len(swiped(screen))-1)*W)))
 					show()
 				}
 			}
@@ -325,7 +365,7 @@ func run(g *Grafana, address string, screen int) {
 					if degrees != turn {
 						turnTo(degrees, address)
 					}
-				} else if screen == screenDashboard {
+				} else if swiped(screen) != nil {
 					if at.Sub(lastTouch) > 100*time.Millisecond {
 						speed = 0
 					}
@@ -335,7 +375,7 @@ func run(g *Grafana, address string, screen int) {
 					} else if moved < -w/3 || moved < -20 && speed < -300 {
 						page--
 					}
-					page = max(0, min(page, float64(len(pages)-1)))
+					page = max(0, min(page, float64(len(swiped(screen))-1)))
 					slideFrom, slideTo, slideAt, sliding = pos, page*w, at, true
 				}
 			}
@@ -378,7 +418,7 @@ func turnTo(degrees int, address string) {
 	log.Print(syscall.Exec(self, []string{self, "-url", address, "-settings"}, os.Environ()))
 }
 
-func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic.Bool) {
+func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic.Bool, state *atomic.Pointer[Fetched]) {
 	body := NewPainter(W, bodyH)
 	wait := func() {
 		for moving.Load() {
@@ -386,6 +426,7 @@ func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic
 		}
 	}
 	var said, missing string
+	var how Fetched
 	for {
 		start := time.Now()
 		d, err := g.Fetch()
@@ -394,6 +435,8 @@ func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic
 				log.Print(err)
 				said = err.Error()
 			}
+			how.failed++
+			state.Store(&Fetched{how.at, how.took, how.drew, how.failed})
 			news <- News{}
 			time.Sleep(3 * time.Second)
 			continue
@@ -412,6 +455,8 @@ func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic
 			drawPage(body, i, d, wait)
 			body.turned(pics[i])
 		}
+		how.at, how.took, how.drew = got, got.Sub(start), time.Since(got)
+		state.Store(&Fetched{how.at, how.took, how.drew, how.failed})
 		wait()
 		news <- News{pics, d.Now.Add(time.Since(got)), d.span()}
 		time.Sleep(max(d.Refresh-time.Since(start), 5*time.Second))

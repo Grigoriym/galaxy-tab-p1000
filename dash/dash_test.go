@@ -8,7 +8,10 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -240,4 +243,111 @@ func TestLineBreaksOnlyWhereReadingsAreMissing(t *testing.T) {
 	if s.broken(0, 5) || s.broken(1, 5) || s.broken(3, 25) || !s.broken(3, 15) || !s.broken(6, 25) {
 		t.Error("wrong places")
 	}
+}
+
+func TestMonitorReadsTheTablet(t *testing.T) {
+	root := t.TempDir()
+	put := func(file, text string) {
+		if err := os.MkdirAll(filepath.Dir(root+file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(root+file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const gauge, policy = "/sys/class/power_supply/max170xx_battery/", "/sys/devices/system/cpu/cpufreq/policy0/"
+	net := func(in, out int) string {
+		return fmt.Sprintf("Inter-| Receive\n face |bytes\n  usb0: 9 1 0 0 0 0 0 0 9 1 0 0 0 0 0 0\n wlan0: %d 5 0 0 0 0 0 15 %d 7 0 0 0 0 0 0\n", in, out)
+	}
+	put("/proc/stat", "cpu  100 0 100 700 100 0 0 0 0 0\ncpu0 1 1 1 1\n")
+	put("/proc/net/dev", net(1000, 500))
+	put("/proc/meminfo", "MemTotal:         585728 kB\nMemFree: 1 kB\nMemAvailable:     519168 kB\n")
+	put(gauge+"voltage_now", "4050000\n")
+	put(gauge+"current_now", "-800000\n")
+	put(gauge+"voltage_min", "3940000\n")
+	put(policy+"scaling_cur_freq", "800000\n")
+	put(policy+"stats/time_in_state", "1000000 25\n100000 75\n")
+	put("/sys/class/extcon/extcon0/state", "USB-HOST=0\nUSB=1\nSDP=1\n")
+	put("/proc/uptime", "1417.23 1338.85\n")
+	put("/proc/sys/kernel/version", "#28 PREEMPT Sat Dec 26 15:15:18 CET 2026\n")
+	for i, r := range [][3]string{{"vddarm", "enabled", "1250000"}, {"CAM_A_2.8V", "disabled", "2800000"},
+		{"CAM_IO_2.8V", "enabled", "2800000"}, {"MOTOR_3.4V", "disabled", "3400000"}, {"TOUCH_EN", "enabled", ""}} {
+		for j, f := range []string{"name", "state", "microvolts"} {
+			if r[j] != "" {
+				put(fmt.Sprintf("/sys/class/regulator/regulator.%d/%s", i, f), r[j]+"\n")
+			}
+		}
+	}
+
+	var state atomic.Pointer[Fetched]
+	state.Store(&Fetched{failed: 3})
+	m := Monitor{root: root, fetchState: &state}
+	at := time.Now()
+	m.sample(at, false)
+	if s := m.newest(); !math.IsNaN(s.load) || !math.IsNaN(s.received) {
+		t.Error("the first sample has nothing to compare with: ", s)
+	}
+	put("/proc/stat", "cpu  120 0 105 770 105 0 0 0 0 0\n")
+	put("/proc/net/dev", net(5000, 1500))
+	m.sample(at.Add(2*time.Second), false)
+	s := m.newest()
+	if s.load != 25 || s.volts != 4.05 || math.Abs(s.amps-.8) > 1e-9 || s.used != 65 || s.received != 2 || s.sent != .5 || !math.IsNaN(s.signal) {
+		t.Errorf("%+v", s)
+	}
+	m.look()
+	if m.mhz != 800 || m.core != 1.25 || m.lowest != 3.94 || !m.cable || m.uptime != 1417.23 || m.build != "#28, 26 Dec 2026" || m.fetched.failed != 3 {
+		t.Errorf("%+v", m.System)
+	}
+	if len(m.speeds) != 2 || m.speeds[1] != (speed{100, .75}) {
+		t.Error(m.speeds)
+	}
+	var on []string
+	for _, s := range m.supplies {
+		on = append(on, fmt.Sprint(s.name, s.on))
+	}
+	if want := []string{"Processortrue", "Touchscreentrue", "Cameratrue", "Vibration motorfalse"}; !slices.Equal(on, want) {
+		t.Error(on)
+	}
+	for range 2 * sampleCount {
+		m.sample(at, false)
+	}
+	if len(m.history) != sampleCount {
+		t.Error(len(m.history), "samples")
+	}
+}
+
+func TestWifiChip(t *testing.T) {
+	if got := fmt.Sprintf("% x", chipAsks(chipSignal)); got != "7f 00 00 00 0c 00 00 00 14 00 00 00 00 00 00 00 00 00 00 00" {
+		t.Error(got)
+	}
+	v, ok := chipSays("vendor response: 10 00 02 00 d2 ff ff ff 00 00 00 00 00 00 00 00 \nvendor response: 06 00 01 00 0c 00 00 00 \n")
+	if v != -46 || !ok {
+		t.Error(v, ok)
+	}
+	for _, s := range []string{"", "command failed", "vendor response: 10 00\n"} {
+		if _, ok := chipSays(s); ok {
+			t.Error(s)
+		}
+	}
+}
+
+// Nothing known at all, as on a PC, must not stop the program. And nothing may be drawn outside the cards.
+func TestSystemScreen(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		p := NewPainter(W, bodyH)
+		for page := range systemPages {
+			n := math.NaN()
+			drawSystem(p, page, &System{}, func() {})
+			drawSystem(p, page, &System{memory: n, light: n, history: []Sample{{n, n, n, n, n, n, n}, {}}}, func() {})
+			drawSystem(p, page, exampleSystem(), func() {})
+			for y := range bodyH {
+				for x := range W {
+					in := slices.ContainsFunc(systemCards(page), func(r image.Rectangle) bool { return image.Pt(x, y).In(r) })
+					if !in && p.RGBAAt(x, y) != background {
+						t.Fatalf("page %d: something at %d %d", page, x, y)
+					}
+				}
+			}
+		}
+	})
 }

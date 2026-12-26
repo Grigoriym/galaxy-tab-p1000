@@ -90,6 +90,9 @@ stores them on the SD card; from then on it joins at every start. `wpa_supplican
 - Firmware and NVRAM are in `~/firmware/p1-linux/wifi/` and **in the image**, because the driver is built in and asks for them
   before the SD card is there. Firmware: `brcmfmac4329-sdio.bin` from linux-firmware (4.220.48). NVRAM: Samsung's
   `nvram_net.txt`, the one for board R1.2 (the `_lna`/`_nolna` ones are for R0.4).
+- Signal and rate: `iw link`, `station get` and `wpa_cli signal_poll` don't have them with this old firmware (the driver only asks for the signal
+  after statistics the firmware doesn't send). Asked directly it answers: `iw dev wlan0 vendor recv 0x001018 0x1 -` with the command
+  on stdin, 127 signal in dBm, 12 rate in 0.5 Mbit/s (`chipAsks` in `dash/monitor.go`; a scan gave the same signal within 2 dBm).
 - MAC address: 00:90:4c:c5:34:23, the placeholder in Samsung's NVRAM file. The real one is in EFS, not read.
 
 **The dashboard on the screen** (`dash/`): `dash/build.sh` (tests, then builds in Docker), `dash/install.sh [--wifi] [URL]` (puts it on the
@@ -97,7 +100,11 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - It asks Grafana, without login, for the dashboard (`/api/dashboards/uid/desk`) and sends all its queries in one request
   (`/api/ds/query`) every minute. It fills in `${room:json}` itself: Grafana's server doesn't, only its page does.
 - It starts with the dashboard. A tap on the header, or the Home or Back key below the screen: the home screen, with tiles for
-  Dashboard and Settings. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`.
+  Dashboard, Settings and System. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`; one with
+  several pages to swipe: `swiped`.
+- System: Live (power, processor, memory, Wi-Fi, the last 5 minutes) and About. `monitor.go` reads the values every 2 s all the time and draws
+  only while the screen is open (~15% CPU then). `system.go` draws; `dash-pc -png` shows it with made-up values. No network name or addresses
+  on it, the user films it. Left out because they mean nothing here: battery percent and temperature. No sensor reports the processor's.
 - Settings keep `/etc/dash-brightness` (4-80, set again at every start) and `/etc/dash-turn`. Turning starts the program again.
 - Which way up: Settings, or `/etc/dash-turn` on the tablet, 0, 90, 180 or 270, then `pkill -x dash`. 270 is tall with the dock connector
   down (in use since 2026-12-26, the user confirmed it), 0 is wide with it on the right. Without the file: 0.
@@ -109,8 +116,8 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - 16 s from kernel start to a complete picture, ~6% CPU, 39 MB (the whole tablet: 81 of 572 MB). No answer for 2.5 minutes: a red
   "No answer since" at the top, the old picture stays.
 - Usual check once in a while, not a step and nothing waits for it: `uptime`, `VmRSS` in `/proc/$(pidof dash)/status` (29 MB at the start, 43
-  after an hour of use), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 19:09.
-- To test without a finger, write `input_event`s to `/dev/input/event0` and read `/dev/fb0`. Wait for "first complete picture" in the
+  after an hour of use; since step 24 up to about 85 is expected, more is a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 19:09.
+- To test without a finger: `dash/touch.py` (taps, swipes, pictures of the screen; it writes to `/dev/input/event0` and reads `/dev/fb0`). Wait for "first complete picture" in the
   *new* log first: right after an install the old one is still there, and touches get lost.
 - Grafana's own page for comparison, on the dev PC: headless Firefox over Marionette works, headless Brave never finishes on it.
 

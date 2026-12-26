@@ -391,7 +391,7 @@ func drawGraph(p *Painter, r image.Rectangle, panel *Panel, d *Data) {
 type Header struct {
 	Now    time.Time // zero: not known yet
 	Screen int
-	Page   int // of the dashboard
+	Page   int // of those that are swiped
 	Status string
 	Bad    bool
 }
@@ -411,21 +411,18 @@ func drawHeader(p *Painter, h Header) {
 	if W < H { // no room between date and status: a line of its own
 		middle = 38
 	}
-	switch h.Screen {
-	case screenDashboard:
-		p.text(W/2, middle+21, 0, 17, bright, pages[h.Page].title)
-	case screenSettings:
+	titles := swiped(h.Screen)
+	if titles != nil {
+		p.text(W/2, middle+21, 0, 17, bright, titles[h.Page])
+	} else if h.Screen == screenSettings {
 		p.text(W/2, middle+27, 0, 22, bright, "Settings")
 	}
-	for i := range pages {
-		if h.Screen != screenDashboard {
-			break
-		}
+	for i := range titles {
 		c := gridColor
 		if i == h.Page {
 			c = bright
 		}
-		p.circle(float64(W/2-(len(pages)-1)*9+i*18), float64(middle+34), 4, c)
+		p.circle(float64(W/2-(len(titles)-1)*9+i*18), float64(middle+34), 4, c)
 	}
 	c := dim
 	if h.Bad {
