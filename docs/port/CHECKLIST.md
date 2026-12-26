@@ -1,35 +1,28 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 8 / 15 · **Current step:** 9
+**Progress:** 9 / 15 · **Current step:** 11 (10 waits for the SD card and a decision)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
 
 | Step | What | Needs | You at the tablet |
 |---|---|---|---|
-| 9 | eMMC and SD card | - | maybe an SD card |
-| 10 | ⛔ A real Linux system (Alpine) on storage | 9 | decision |
+| 10 | ⛔ A real Linux system (Alpine) on storage | SD card | put the card in, decision |
 | 11 | Power chip in full, fuel gauge, CPU speed | - | - |
 | 12 | Touchscreen and buttons | - | touch it |
-| 13 | Wi-Fi | 9 | - |
+| 13 | Wi-Fi | - | - |
 | 14 | Backlight and display | 11 | look at it |
 | 15 | ⛔ What it is for, and sending the port upstream | 10, 13 | decision |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
 
-## 9. eMMC and SD card
-
-eMMC on `sdhci0`, 8 bit (stock log: SEM16G, 14.8 GiB, p1-p3), SD slot on `sdhci2`. Power enables
-from `gpio-p1.h` for board revision 18: `GPIO_MASSMEMORY_EN` gpj1-1, `..._EN2_REV06` gpj4-1, SD detect
-gph3-4: check which apply. Mount read-only in this step.
-Verify: all three eMMC partitions show their sizes from the plan, p1 mounts read-only and lists
-files, 100 MB reads without errors in `dmesg`. The SD card too, if there is one.
-
 ## 10. ⛔ A real Linux system (Alpine) on storage
 
 ⛔ **Gated: do not start without asking.** Where should it live? An SD card changes nothing on the
 tablet. The eMMC erases Android's data (the user doesn't need the files, 2026-12-25).
-Recommendation: SD card first.
+Recommendation: SD card first (Intenso 32 GB, Class 10, ordered, about 2026-12-28).
+First test the SD slot, left over from step 9: it is described in the DTS (`sdhci2`, LDO7), but no card was ever
+in it. The card is detected when put in and taken out, shows its size, 100 MB reads without errors in `dmesg`.
 Then: Alpine armv7 root, our initramfs mounts it and hands over, SSH and serial shell from it.
 Verify: boots to Alpine by itself after `reboot`, `apk` works, the initramfs shell is still
 reachable if the storage is missing.

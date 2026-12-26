@@ -42,7 +42,7 @@ After the flash's reboot, replug USB or adb doesn't see the tablet.
 Not checked: Wi-Fi/sound/camera on the BOJJ2 kernel. Never flash the bootloader.
 
 ## Our kernel (`port/`, build with `port/build.sh`, ~1 min, flashes nothing)
-Linux 6.18.71 + BusyBox, runs from RAM, no storage drivers. Sources, toolchain,
+Linux 6.18.71 + BusyBox, runs from RAM, mounts no storage by itself (eMMC driver since step 9). Sources, toolchain,
 output in `~/firmware/p1-linux/`. `shim.S` runs first: turns MMU and caches
 off, paints four bands and points the display at 0x5f000000, which Linux uses
 as a simple framebuffer. build.sh applies the patch only to a clean tree: after
@@ -75,13 +75,16 @@ the PC. Key login only. Copy a file: `ssh -F port/ssh_config tab 'cat > /tmp/x' 
 - **Board revision 18 (0x12)**, from the stock log. `gpio-p1.h` defines several pins two or three times,
   per revision (touch, Wi-Fi enable, CMC623): pick the block for 18.
 - Sbl.bin loads the kernel at 0x32000000 and jumps with its MMU and D-cache on.
-- PMIC MAX8998: I2C on gpj4-0/gpj4-3, address 0x66. In the DTS now: only LDO3 (1.1 V), LDO8 (3.3 V), SAFEOUT1.
+- PMIC MAX8998: I2C on gpj4-0/gpj4-3, address 0x66. In the DTS now: only LDO3 (1.1 V), LDO7 (2.8 V), LDO8 (3.3 V), SAFEOUT1.
   **CPU voltage select pins: gph0-2, gph0-3 (buck 1), gph0-4 (buck 2)**; aries has gph0-3, 4, 5.
 - FSA9480: I2C on gpj2-7/gpj2-3, 0x25. On the PC's Genesys hub it reports a normal USB port (dev1 0x4).
 - Restart: watchdog. SWRESET switches the tablet off. `poweroff -f` works (0 A).
 - Reboot into download mode: the stock kernel writes REBOOT_MODE into the param partition in OneNAND
   (`drivers/misc/param/param.c`). Means writing that flash, so not without the user's OK.
-- Storage controllers: `sdhci0` eMMC, `sdhci2` SD slot, `sdhci3` Wi-Fi (stock log and `gpio-p1.h`).
+- Storage controllers: `sdhci0` eMMC (`mmcblk0`), `sdhci2` SD slot (will be `mmcblk2`), `sdhci3` Wi-Fi.
+- eMMC power: `GPIO_MASSMEMORY_EN` gpj1-1, on from the bootloader. EN2 (gpj4-1) is not needed for reading. Its
+  voltage is unknown, so it isn't `vmmc-supply`: without a voltage the kernel logs "could not set regulator OCR"
+  all the time. SD slot power: MAX8998 LDO7, 2.8 V (`vcc_vtf` in `mach-p1.c`).
 - Wi-Fi files: `~/firmware/galaxy-tab-p1000/tablet-dump/system/etc/wifi/` (`bcm4329_sta.bin`, `nvram_net*.txt`),
   Bluetooth `system/bin/BCM4329B1_*.hcd`.
 

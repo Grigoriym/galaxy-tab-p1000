@@ -50,3 +50,11 @@ login without the key refused (only `publickey` offered); `port/tabsh` works at 
 Note: the tablet runs a DHCP server instead of the PC getting a fixed setting, so the PC needs no
 configuration; its default route stayed as it was. Nothing was flashed: after `reboot -f` #9 is back, without SSH.
 Next: step 9.
+
+## 9. ✅ eMMC (2026-12-26)
+eMMC on `sdhci0`, 8 bit, in `port/s5pv210-p1.dts`; the SD slot (`sdhci2`) is described too, **not tested with a card**.
+Verified on build #15, started by kexec: p1-p3 have the sizes from the plan, p1 mounts read-only (47 entries at
+the top), 100 MB read from p2 at 28.6 MB/s, no errors in `dmesg`. Nothing was written to the eMMC.
+Note: only `GPIO_MASSMEMORY_EN` (gpj1-1) is described. The bootloader leaves both enables on; with EN2 (gpj4-1)
+switched off, 20 MB still read the same. The SD card hasn't arrived, so its test moved to step 10.
+Next: step 11 (step 10 waits for the card and the user's decision).
