@@ -25,7 +25,7 @@
 | USB/UART switch on the dock connector | FSA9480 | yes (`extcon-fsa9480.c`) |
 | Touch | Atmel qt602240 (= mXT224) | yes (`atmel_mxt_ts.c`) |
 | Audio | WM8994 | yes, with our own card driver (`port/0011-*.patch`; aries' doesn't fit): speakers work since step 33 |
-| Wi-Fi/BT | BCM4329 (SDIO) | yes (`brcmfmac`), needs firmware + NVRAM file |
+| Wi-Fi/BT | BCM4329 (SDIO, Bluetooth on UART0) | yes (`brcmfmac`, `hci_bcm`), needs firmware + NVRAM file; Bluetooth scans since step 37 |
 | Storage | OneNAND (`s5pc110-onenand`) + eMMC (moviNAND, sdhci) | yes |
 | Display controller | FIMD | yes (Exynos DRM) |
 | **Display path** | FIMD → **CMC623** (Samsung image processor, I2C) → **LVDS** → **LMS700JF** 7" 1024x600 panel, backlight PWM through the CMC623 | **no** (`cmc623`, `lms700` not in mainline). Ours: `port/0004-*.patch` (panel driver with backlight) and `port/0005-*.patch` (FIMD past the mDNIe), working since 2026-12-26. Downstream: `drivers/video/samsung/{tune_cmc623.c,s3cfb_lvds.c,s3cfb_lms700jf.c}`, `drivers/video/backlight/cmc623_pwm_bl.c` |

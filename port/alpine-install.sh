@@ -66,6 +66,9 @@ cp /etc/host_ed25519 "$M/etc/dropbear/dropbear_ed25519_host_key"
 cp /root/.ssh/authorized_keys "$M/root/.ssh/"
 chmod 700 "$M/root/.ssh"; chmod 600 "$M/root/.ssh/authorized_keys" "$M/etc/dropbear/dropbear_ed25519_host_key"
 cp /bin/p1kexec /bin/p1regs "$M/bin/"
+# For Wi-Fi and Bluetooth when their drivers start again later: the initramfs is gone then
+mkdir -p "$M/lib/firmware"
+cp -a /lib/firmware/brcm "$M/lib/firmware/"
 install -m 755 /tmp/wifi-join "$M/usr/bin/wifi-join"
 rl() { l=$1; shift; for s; do chroot "$M" rc-update -q add "$s" "$l"; done; }
 rl sysinit devfs dmesg

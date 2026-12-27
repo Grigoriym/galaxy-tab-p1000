@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 30 / 34 (17, 18 and 19 dropped) · **Current step:** 34 (21 waits for the converter)
+**Progress:** 31 / 34 (17, 18 and 19 dropped) · **Current step:** 34 (21 waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -10,7 +10,6 @@ Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `
 | 21 | Wall power instead of the lab supply | the converter (ordered) | everything |
 | 34 | Sound: headphone socket, microphone | | headphones, talk |
 | 36 | Compass and gyroscope | | turn it |
-| 37 | Bluetooth | | |
 
 Test kernels start with `port/tabsh --kexec` (plan, Our kernel), so no step needs a flash to be tried.
 
@@ -49,12 +48,6 @@ Verify: music in the headphones, speakers silent while they are plugged in and b
 
 AK8973 (**no driver in mainline**; 0x1c, on the light sensor's I2C; reset gpb-1, interrupt gph3-2) and L3G4200D (0x68, on the motion sensor's; interrupt gph2-2). Only the kernel; no use for them yet.
 Verify: the compass follows a turn of the tablet, the gyroscope shows about 0 at rest and the right sign when turned.
-
-## 37. Bluetooth
-
-In the Wi-Fi chip (BCM4329): UART0 with flow control (gpa0-0 to 3), reset gpb-3, wake gpj2-4, wakes the CPU gph2-5, firmware `BCM4329B1_*.hcd` from the tablet's own
-Android (not ours to publish). It shares its enable pin with Wi-Fi: Wi-Fi must survive Bluetooth going on and off.
-Verify: a scan finds a device nearby, Wi-Fi works meanwhile.
 
 ## Backlog
 

@@ -105,6 +105,20 @@ stores them on the SD card; from then on it joins at every start. `wpa_supplican
   on stdin, 127 signal in dBm, 12 rate in 0.5 Mbit/s (`chipAsks` in `dash/monitor.go`; a scan gave the same signal within 2 dBm).
 - MAC address: 00:90:4c:c5:34:23, the placeholder in Samsung's NVRAM file. The real one is in EFS, not read.
 
+- **If the Wi-Fi chip's firmware crashes** ("Firmware has halted or crashed", seen once, step 37), the driver loads it again from `/lib/firmware/brcm` on the SD card: the files
+  have to be there too (since 2026-12-27; `alpine-install.sh` copies them, not tried on a new card). By hand, over the cable: write `eb300000.mmc` to `unbind`, then `bind`, in
+  `/sys/bus/platform/drivers/s3c-sdhci/`. Then `pkill -x udhcpc`: it holds on to the old `wlan0` and never gets an address, inittab starts it again. The crash's own recovery with the files there wasn't seen.
+
+**Bluetooth** (needs kernel #46): mainline's `hci_bcm` on UART0. Classic Bluetooth 2.1 only, no Low Energy, so such devices never show up. It is off until switched on.
+- On and scan (`bluez-btmgmt`, installed on the card by hand): `btmgmt power on </dev/null`, `timeout 12 btmgmt find -b </dev/null`. Be found: `btmgmt name NAME`, `connectable on`, `discov on`.
+  Without a terminal give it `</dev/null` and a `timeout`: it can hang. Raw traffic: `btmon` (`bluez-btmon`).
+- A phone is only visible while its "Pair new device" screen is open. The dev PC is no use for a test: its Bluetooth heard nothing at all in 20 s, not even other devices.
+- **During a scan (10 s) Wi-Fi nearly stops**: 69-82% of pings lost, 0 to 3 pages fetched where there are ~31 in 5 s without. Fine again right after. Off and on without a scan: nothing lost.
+- **Don't write the Wi-Fi firmware's `btc_mode`** (how the two share the antenna, 1 now): its firmware crashed a few seconds after the first try, a write of the 1 it already had.
+  Seen once; the same load without the write didn't crash it. Reading is fine.
+- `power off` leaves the chip's reset released, it only sleeps. Really off: `echo serial0-0 > /sys/bus/serial/drivers/hci_uart_bcm/unbind`.
+- Firmware: `BCM4329B1.hcd`, in the image and on the card like Wi-Fi's; build 0590 when it's loaded, 0000 without. Address 43:29:B1:00:00:00 is the chip's placeholder, not a real one.
+
 **The dashboard on the screen** (`dash/`): `dash/build.sh` (tests, then builds in Docker), `dash/install.sh [--wifi] [URL]` (puts it on the
 tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads the touchscreen itself. Four pages, swiped sideways.
 - It asks Grafana, without login, for the dashboard (`/api/dashboards/uid/desk`) and sends all its queries in one request
@@ -321,8 +335,9 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
 - eMMC power: `GPIO_MASSMEMORY_EN` gpj1-1, on from the bootloader. EN2 (gpj4-1) is not needed for reading. Its
   voltage is unknown, so it isn't `vmmc-supply`: without a voltage the kernel logs "could not set regulator OCR"
   all the time. SD slot power: MAX8998 LDO7, 2.8 V (`vcc_vtf` in `mach-p1.c`).
-- Wi-Fi/Bluetooth chip BCM4329: reset gpg3-2, enable `WLAN_BT_EN` gpj0-0 (shared with Bluetooth), wake gpj2-5 (kept low),
-  interrupt to the CPU gph2-4. `GPIO_WLAN_RST` gpg1-2 is for older boards, not connected on ours. Bluetooth reset: gpb-3.
+- Wi-Fi/Bluetooth chip BCM4329: reset gpg3-2, enable `WLAN_BT_EN` gpj0-0 (shared with Bluetooth: a regulator with both as users, off only when both are), wake gpj2-5 (kept low),
+  interrupt to the CPU gph2-4. `GPIO_WLAN_RST` gpg1-2 is for older boards, not connected on ours. Bluetooth: UART0 (gpa0-0 to 3), reset gpb-3, wake gpj2-4,
+  interrupt gph2-5, which has to be an edge one in the DTS (the driver asks for that; with a level one it failed to bind a second time). 32 kHz clock: from the PMIC, on.
 - Stock Wi-Fi files: `~/firmware/galaxy-tab-p1000/tablet-dump/system/etc/wifi/` (`bcm4329_sta.bin`, `nvram_net*.txt`),
   Bluetooth `system/bin/BCM4329B1_*.hcd`.
 

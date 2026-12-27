@@ -23,7 +23,8 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 | Light sensor | yes: the brightness can follow the light in the room |
 | Motion sensor | yes: the picture can turn with the tablet |
 | Sound | the two speakers; headphones and microphone not done |
-| Bluetooth, gyroscope, compass, back camera, 3G modem, GPU | not done |
+| Bluetooth (BCM4329) | finds devices and is found; pairing and connections not tried. Wi-Fi nearly stops during a 10 s scan |
+| Gyroscope, compass, back camera, 3G modem, GPU | not done |
 | Charging a battery | not done: this tablet runs without one |
 
 ## What is where
@@ -51,7 +52,7 @@ The docs are working notes. Paths under `~/firmware/`, addresses like `192.168.0
   (download mode, seen by your PC) before flashing anything. Never flash the bootloader partitions.
 - Back up EFS first: it holds the IMEI and calibration.
 - This tablet runs from a lab supply on the battery wires: 4.2 V, **never above**. Don't do that with a battery connected.
-- Don't share an image you built: it contains your SSH host key and Wi-Fi firmware settings that aren't yours to publish.
+- Don't share an image you built: it contains your SSH host key and Wi-Fi and Bluetooth firmware files that aren't yours to publish.
 
 ## Build
 
@@ -64,6 +65,7 @@ There is no one-command setup. `port/build.sh` expects these in `~/firmware/p1-l
 | `initramfs/bin/busybox.static` | from Alpine's armv7 package `busybox-static` |
 | `wifi/brcmfmac4329-sdio.bin` | from linux-firmware |
 | `wifi/brcmfmac4329-sdio.txt` | `nvram_net.txt` from the tablet's own `/system/etc/wifi/` |
+| `wifi/BCM4329B1.hcd` | Bluetooth: `BCM4329B1_*.hcd` from the tablet's own `/system/bin/` |
 | `ssh/` | made by `port/fetch-ssh.sh`, except the tablet's host key: see below |
 
 ```sh
