@@ -74,7 +74,7 @@ show (label data, connector) is in the Homebox entry.
   and is the starting point. Only the kernel partition gets flashed; **the
   bootloader is never touched** (that is the brick risk), so stock can
   be put back from download mode (USB port matters: `docs/port/IMPLEMENTATION_PLAN.md`).
-- **2026-12-26: not sent upstream** (kernel, postmarketOS), don't propose it again; instead this repository is public since that day: `github.com/Grigoriym/galaxy-tab-p1000`. Pushing only when the user asks.
+- **2026-12-26: not sent upstream** (kernel, postmarketOS), don't propose it again; instead this repository is public since that day: `github.com/Grigoriym/galaxy-tab-p1000`. Pushed when a step is done (user, 2026-12-27: otherwise it gets forgotten), after a look through the unpushed commits for the things below.
   So nothing with the IMEI, serial number, keys or passwords gets committed, no built images or flash dumps, no Samsung files.
   Licences: Apache-2.0, `port/` GPL-2.0.
 
@@ -96,4 +96,4 @@ a step whose needs aren't done, don't go beyond it. A step marked ⛔ waits for 
 to a later step's question goes in the plan, it doesn't start that step.
 
 **Close a step without being asked:** run the `finalize` skill, put what was learned in the plan, check the
-docs for claims the step made false (also `README.md`, What works: it is what strangers read), commit to local `main` (one commit per step, no push).
+docs for claims the step made false (also `README.md`, What works: it is what strangers read), commit to local `main` (one commit per step), push.
