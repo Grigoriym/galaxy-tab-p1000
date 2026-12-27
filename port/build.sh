@@ -24,6 +24,7 @@ grep -q 'not the one that failed' "$K/drivers/media/platform/samsung/exynos4-is/
 [ -f "$K/sound/soc/samsung/p1_wm8994.c" ] || patch -d "$K" -p1 < "$P/0011-p1-wm8994-sound.patch"
 grep -q "off_on_delay = 130000" "$K/drivers/regulator/wm8994-regulator.c" ||
 	patch -d "$K" -p1 < "$P/0012-wm8994-power-delays.patch"
+grep -q '38307, 76614' "$K/drivers/iio/accel/bma180.c" || patch -d "$K" -p1 < "$P/0013-bma023-scale.patch"
 cp "$P/s5pv210-p1.dts" "$K/arch/arm/boot/dts/samsung/"
 make -s -C "$K" O="$O" INSTALL_HDR_PATH="$O/uapi" headers_install
 for t in p1kexec p1onenand p1regs; do

@@ -124,11 +124,17 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
   touch and when the night begins. Nothing else may switch it on (user, 2026-12-26).
   FIMC writes the live picture into the screen's memory by itself (the framebuffer as a DMA buffer, a "compose" rectangle in it): 14 a second, ~0% CPU. So
   nothing may be drawn there meanwhile (`copyAround`), and `camera.stop` comes before the next screen is drawn. Tap to saved file: ~2-3 s.
-- Settings keep `/etc/dash-brightness` (4-80, set again at every start), `/etc/dash-turn` and `/etc/dash-night`. Turning starts the program again.
+- Settings keep `/etc/dash-brightness` (4-80, set again at every start), `/etc/dash-turn`, `/etc/dash-turn-auto` and `/etc/dash-night`. Turning starts the
+  program again, on the same screen and page; it hands Grafana's last answer over in `/run/dash-answer`, so the dashboard is back in ~2 s (6 s without). The
+  graphs on the System screen start empty again.
+- Turning by itself (`motion.go`, off until switched on in Settings, needs kernel #44, with an older one there is no switch): five readings a second, only while this is on.
+  It turns when the tablet has been within 30 degrees of a side for 0.8 s and is tilted at least 30 degrees up from lying flat; ~3 s until the picture is there. Not in the dark, with a finger on
+  the screen, or on the Touch and Camera screens: then later. Choosing a side by hand switches it off.
+  To test without turning it: mount a file over each of `in_accel_x_raw`, `_y_raw`, `_z_raw` as with the light sensor, 256 is 1 g.
 - Automatic brightness (`light.go`, off until switched on in Settings, needs kernel #39, with an older one there is no switch): a curve from lux to brightness, in
   `/etc/dash-auto`: `on` or `off` and the slider's place (0-1) at 0, 10, 50, 200, 1000 and 3000 lux. Moving the slider bends the curve near the present light; delete the
   file and `pkill -x dash` to forget that. Brighter counts after 2 s, darker after 5 s, small changes not at all. The sensor is read twice a second, only while this is on.
-  To test without a lamp: `echo 215 > /tmp/raw; mount --bind /tmp/raw /sys/bus/iio/devices/iio:device0/in_illuminance_raw`, write other numbers into it, `umount` it at the end.
+  To test without a lamp: `echo 215 > /tmp/raw; mount --bind /tmp/raw /sys/bus/iio/devices/iio:device1/in_illuminance_raw`, write other numbers into it, `umount` it at the end.
 - Dark at night (`night.go`, off until switched on in Settings): the whole panel is off between two times, by Grafana's clock and time zone.
   A touch or a key only wakes it; after a minute without one it goes back to the dashboard and dark. Before the first answer
   from Grafana it stays on. The file, `23:00 07:00 on`, is read only at the start: `pkill -x dash` after changing it by hand.
@@ -193,6 +199,8 @@ only the camera one, on while FIMC is in use; another block needs its bit there 
 
 `port/0012-*.patch` changes two waiting times of the sound chip in mainline: 130 ms between off and on (was 36), 20 ms until the first access (was 3). With the old
 ones it often doesn't answer ("Failed to write 102 = 3: -6", then an error for every register). Measured on our chip, revision D.
+
+`port/0013-*.patch` corrects the motion sensor's scale in mainline: the table was the 14-bit BMA180's, this chip has 10 bits, so 1 g read as 0.63 m/s2.
 
 **Interrupts after a kexec**: the old kernel leaves its GPIO interrupts on. A level one fires before its driver is there,
 and Linux then switches off the line that all banks except gph share (`irq 46: nobody cared`): the device probes fine
@@ -293,8 +301,12 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
 - Sound chip: WM8994 revision D, I2C on mp05-3 (data) and mp05-2 (clock), 0x1a, bus 8. Power: `CODEC_LDO_EN` gpf3-4, for its own two regulators. Clock: 24 MHz crystal on the processor's XCLKOUT.
   I2S0 on gpi-0, 2, 3, 4; the chip makes the bit clocks. Two speakers, SPKOUTL and SPKOUTR.
 - Light sensor: BH1721, mainline's `bh1750.c` (since build #39), I2C on gpj3-0 (data) and gpj3-1 (clock), 0x23, reset gpg2-2, active low (the SD slot's card
-  detect by name, ours is gph3-4). `/sys/bus/iio/devices/iio:device0/in_illuminance_raw` x 0.83 is lux, 0.16 s a reading. No supply described: works, probably from LDO9 (always on).
+  detect by name, ours is gph3-4). `/sys/bus/iio/devices/iio:device1/in_illuminance_raw` (device0 up to #42; `dash` looks for the file) x 0.83 is lux, 0.16 s a reading. No supply described: works, probably from LDO9 (always on).
   Somewhere near the front camera. The compass (AK8973, 0x1c) is on the same bus by Samsung's code, not tried. New `i2c-gpio` buses go last in the DTS: the numbers `p1regs i2c` takes follow the order.
+- Motion sensor: BMA020, mainline's `bma180.c` as `bosch,bma023` (same chip ID 2; since build #44), I2C on gpj3-6 (data) and gpj3-7 (clock), 0x38, bus 9.
+  `/sys/bus/iio/devices/iio:device0/in_accel_{x,y,z}_raw` x `in_accel_scale` is m/s2, 256 is 1 g. +x is up with the dock connector to the left, -y with it down, +z out of the screen.
+  Interrupt gph0-1 not described: `dash` just reads, Samsung's driver doesn't use it either. Supply probably LDO9 (always on), as on aries. The gyroscope
+  (L3G4200D, 0x68) is on the same bus by Samsung's code, not tried.
 - Touch: mXT224, I2C 0x4a on `i2c2`, interrupt gpj0-5 (level low), power gph2-1 (`GPIO_TOUCH_EN_REV06`; gpj1-3 has the same
   name for older boards). It has Samsung's settings in its own memory (1024x600, key row Menu, Home, Back, Search): the driver
   only reads them, so "maxtouch.cfg failed" in `dmesg` is normal. No reset pin.

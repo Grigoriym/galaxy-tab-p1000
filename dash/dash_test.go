@@ -201,13 +201,15 @@ func TestNight(t *testing.T) {
 
 func TestEachSettingsButtonHasItsCard(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
-		if a, b, c, d := inCard(-1); a != -1 || b != -1 || c != -1 || d {
+		if a, b, c, d, e := inCard(-1); a != -1 || b != -1 || c != -1 || d || e {
 			t.Error("none")
 		}
 		for i, r := range settingsButtons() {
-			turn, night, power, auto := inCard(i)
+			turn, night, power, turnAuto, auto := inCard(i)
 			in := map[int]image.Rectangle{turn: turnCard}
-			if auto {
+			if turnAuto {
+				in = map[int]image.Rectangle{0: turnCard}
+			} else if auto {
 				in = map[int]image.Rectangle{0: brightnessCard}
 			} else if night >= 0 {
 				in = map[int]image.Rectangle{night: nightCard}
@@ -652,5 +654,87 @@ func TestSensor(t *testing.T) {
 	os.WriteFile(dir+"/in_illuminance_scale", []byte("0.833333\n"), 0o644)
 	if l, err := readLux(findSensor(root)); err != nil || math.Abs(l-179.2) > .1 {
 		t.Error(l, err)
+	}
+}
+
+func TestMotion(t *testing.T) {
+	at := time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)
+	m := Motion{}
+	// what it says after so many seconds, 5 readings each
+	feed := func(g Gravity, seconds float64) (way int) {
+		for range int(seconds * 5) {
+			at = at.Add(200 * time.Millisecond)
+			way = m.read(g, at)
+		}
+		return
+	}
+	for degrees, up := range upwards {
+		if got := feed(Gravity{up[0], up[1], 0}, 1.2); got != degrees {
+			t.Error(degrees, got)
+		}
+	}
+	tilted := func(degrees, back float64) Gravity { // turned from upright, and leaning back
+		s, c := math.Sincos(degrees * math.Pi / 180)
+		b, u := math.Sincos(back * math.Pi / 180)
+		return Gravity{s * u, c * u, b}
+	}
+	for _, c := range []struct {
+		what    string
+		g       Gravity
+		seconds float64
+		want    int
+	}{{"upright", tilted(0, 0), 1.2, 0}, {"a short tilt", tilted(90, 0), .6, -1}, {"back", tilted(0, 0), 1.2, 0},
+		{"a little crooked", tilted(25, 0), 1.2, 0}, {"in between", tilted(45, 0), 5, -1}, {"nearly over", tilted(65, 0), 1.2, 90},
+		{"on a stand", tilted(0, 55), 1.2, 0}, {"flat", tilted(0, 88), 5, -1}, {"nearly flat", tilted(90, 70), 5, -1},
+		{"falling", Gravity{0, .6, 0}, 5, -1}, {"shaken", Gravity{0, 1.8, 0}, 5, -1}, {"face down, tilted", Gravity{-.8, 0, -.6}, 1.2, 270}} {
+		if got := feed(c.g, c.seconds); got != c.want {
+			t.Errorf("%s: %d, not %d", c.what, got, c.want)
+		}
+	}
+	root := t.TempDir()
+	if findMotion(root) != "" {
+		t.Error("found one that isn't there")
+	}
+	dir := root + "/sys/bus/iio/devices/iio:device0"
+	os.MkdirAll(dir, 0o755)
+	for name, v := range map[string]string{"x_raw": "0", "y_raw": "0", "z_raw": "-256", "scale": "0.038307"} {
+		os.WriteFile(dir+"/in_accel_"+name, []byte(v+"\n"), 0o644)
+	}
+	if g, err := readGravity(findMotion(root)); err != nil || math.Abs(g.Z+1) > .001 || g.X != 0 || g.Y != 0 {
+		t.Error(g, err)
+	}
+	if got := feed(fromSensor(.09, -1.02, .23), 1.2); got != 270 { // read off the tablet, tall, connector down
+		t.Error("the chip's place:", got)
+	}
+	file := filepath.Join(root, "switch")
+	if readSwitch(file) {
+		t.Error("on without a file")
+	}
+	if err := keep(file, onOrOff(true)); err != nil || !readSwitch(file) {
+		t.Error("on", err)
+	}
+}
+
+func TestAnswerIsHandedOver(t *testing.T) {
+	zero := 0.
+	p := &Panel{ID: 3, Type: "timeseries", Title: "CO2", Series: []Series{{Ref: "A", Labels: map[string]string{"level": "x"}, T: []int64{1, 2, 3}, V: []float64{0, math.NaN(), 5}}}}
+	p.FieldConfig.Defaults.Thresholds.Steps = []Step{{Color: "green"}, {Color: "red", Value: &zero}}
+	d := &Data{Panels: map[string]*Panel{"timeseries/CO2": p}, Markers: []Marker{{2, "blue"}}, Now: time.Now(), From: 1, To: 3, Refresh: time.Minute}
+	file := filepath.Join(t.TempDir(), "answer")
+	if takeAnswer(file) != nil {
+		t.Error("one that isn't there")
+	}
+	if err := (Answer{d, 7 * time.Second}).write(file); err != nil {
+		t.Fatal(err)
+	}
+	a := takeAnswer(file)
+	if a == nil || takeAnswer(file) != nil {
+		t.Fatal("once and only once")
+	}
+	q := a.Data.Panels["timeseries/CO2"]
+	steps := q.FieldConfig.Defaults.Thresholds.Steps
+	if a.Age != 7*time.Second || !a.Data.Now.Equal(d.Now) || q.FieldConfig.Defaults.Custom.SpanNulls != nil || q.threshold(1) != p.threshold(1) ||
+		steps[0].Value != nil || steps[1].Value == nil || !math.IsNaN(q.Series[0].V[1]) || q.Series[0].V[2] != 5 || a.Data.Markers[0] != d.Markers[0] {
+		t.Errorf("%+v", q)
 	}
 }

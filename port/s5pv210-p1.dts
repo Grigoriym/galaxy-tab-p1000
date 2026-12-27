@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /* Samsung Galaxy Tab GT-P1000: bring-up. RAM, UART2, screen, USB, storage, touch, buttons, Wi-Fi, backlight,
- * front camera, sound. */
+ * front camera, sound, motion sensor. */
 /dts-v1/;
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
@@ -437,6 +437,31 @@
 		};
 	};
 
+	/* Samsung's i2c-5. The gyroscope (L3G4200D, 0x68) is on this bus too. Last for the same reason */
+	i2c_motion: i2c-12 {
+		compatible = "i2c-gpio";
+		sda-gpios = <&gpj3 6 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&gpj3 7 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&motion_i2c_pins>;
+
+		/*
+		 * A BMA020, which has the BMA023's registers. Its interrupt (gph0-1)
+		 * is left out: Samsung's driver doesn't use it either. The supply is
+		 * a guess after aries; it is always on, and the driver wants to know
+		 * the voltage.
+		 */
+		accelerometer@38 {
+			compatible = "bosch,bma023";
+			reg = <0x38>;
+			vdd-supply = <&ldo9_reg>;
+			vddio-supply = <&ldo9_reg>;
+		};
+	};
+
 	sound {
 		compatible = "samsung,p1-wm8994";
 		samsung,i2s-controller = <&i2s0>;
@@ -666,6 +691,12 @@
 
 	sensor_i2c_pins: sensor-i2c-pins {
 		samsung,pins = "gpj3-0", "gpj3-1";
+		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
+		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
+	};
+
+	motion_i2c_pins: motion-i2c-pins {
+		samsung,pins = "gpj3-6", "gpj3-7";
 		samsung,pin-pud = <S5PV210_PIN_PULL_NONE>;
 		samsung,pin-drv = <S5PV210_PIN_DRV_LV1>;
 	};

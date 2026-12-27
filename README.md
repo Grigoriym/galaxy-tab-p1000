@@ -21,8 +21,9 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 | Trying a kernel without flashing | yes, with kexec over USB or Wi-Fi |
 | Front camera | yes: live picture and photos in 1280x960, 15 pictures per second |
 | Light sensor | yes: the brightness can follow the light in the room |
+| Motion sensor | yes: the picture can turn with the tablet |
 | Sound | the two speakers; headphones and microphone not done |
-| Bluetooth, motion sensors, compass, back camera, 3G modem, GPU | not done |
+| Bluetooth, gyroscope, compass, back camera, 3G modem, GPU | not done |
 | Charging a battery | not done: this tablet runs without one |
 
 ## What is where
@@ -31,7 +32,7 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
   Patches 2 and 3 fix mistakes in mainline's S5PV210 code and may help on other devices with that chip; patch 8 fixes a
   warning in mainline's camera driver (FIMC). Patch 9 switches on the power of the chip's camera interface, which mainline doesn't.
   Patch 10 lets the camera interface recover when a sensor refuses to start. Patch 12 gives the sound chip (WM8994, revision D) the time it
-  needs when it is switched off and on.
+  needs when it is switched off and on. Patch 13 corrects the scale of the motion sensors BMA020, BMA023 and BMA150.
 - [`dash/`](dash): the program on the screen, in Go. Draws straight to the framebuffer, no X and no browser. Reads a Grafana
   dashboard's panels; where each panel goes is fixed in `dash/pages.go`, so another dashboard needs its own layout there.
 - [`docs/port/IMPLEMENTATION_PLAN.md`](docs/port/IMPLEMENTATION_PLAN.md): **the reference**: flashing, the way back to stock,

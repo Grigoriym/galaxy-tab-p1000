@@ -1,0 +1,24 @@
+The BMA023's (BMA020, BMA150, SMB380) scale was the BMA180's, which has 14 bits. This chip has 10:
+1 g read as 0.63 m/s^2. Measured on the GT-P1000: 258 lying flat, 256 is 1 g.
+
+--- a/drivers/iio/accel/bma180.c
++++ b/drivers/iio/accel/bma180.c
+@@ -149,7 +149,8 @@
+ };
+ 
+ static int bma023_bw_table[] = { 25, 50, 100, 190, 375, 750, 1500 }; /* Hz */
+-static int bma023_scale_table[] = { 2452, 4903, 9709, };
++/* 10 bits, in um/s^2: 4, 8 and 16 g over 1024 steps */
++static int bma023_scale_table[] = { 38307, 76614, 153227, };
+ 
+ static int bma180_bw_table[] = { 10, 20, 40, 75, 150, 300 }; /* Hz */
+ static int bma180_scale_table[] = { 1275, 1863, 2452, 3727, 4903, 9709, 19417 };
+@@ -359,7 +360,7 @@
+ 	ret = bma180_set_bw(data, 50); /* 50 Hz */
+ 	if (ret)
+ 		goto err;
+-	ret = bma180_set_scale(data, 2452); /* 2 G */
++	ret = bma180_set_scale(data, 38307); /* 2 G */
+ 	if (ret)
+ 		goto err;
+ 

@@ -18,6 +18,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -27,7 +28,8 @@ import (
 func main() {
 	address := flag.String("url", "http://192.168.0.139:34897/d/desk/home", "the dashboard's page in Grafana")
 	degrees := flag.Int("turn", -1, "turn the picture clockwise: 0, 90, 180 or 270 degrees, else what "+turnFile+" says, else 0. 0 is wide, dock connector on the right; 270 tall, dock connector down")
-	settings := flag.Bool("settings", false, "begin with the settings instead of the dashboard")
+	first := flag.Int("screen", screenDashboard, "begin with this screen, by its number in screens.go")
+	page := flag.Int("page", 0, "and with this page of it")
 	dir := flag.String("png", "", "write the pages into this folder and stop")
 	flag.Parse()
 	if *degrees >= 0 {
@@ -54,11 +56,10 @@ func main() {
 		}
 		return
 	}
-	first := screenDashboard
-	if *settings {
-		first = screenSettings
+	if *first < 0 || *first >= screenCount || *first == screenCamera {
+		*first = screenDashboard
 	}
-	run(g, *address, first)
+	run(g, *address, *first, max(0, min(*page, len(swiped(*first))-1)))
 }
 
 func pictures(g *Grafana, dir string) error {
@@ -86,7 +87,7 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("home", Header{Now: d.Now, Screen: screenHome}); err != nil {
 		return err
 	}
-	drawSettings(body, Settings{.56, true, true, Night{true, 23 * 60, 7 * 60}, 1}, -1)
+	drawSettings(body, Settings{.56, true, true, true, true, Night{true, 23 * 60, 7 * 60}, 1}, -1)
 	if err := save("settings", Header{Now: d.Now, Screen: screenSettings}); err != nil {
 		return err
 	}
@@ -133,10 +134,11 @@ func pictures(g *Grafana, dir string) error {
 type News struct {
 	pics [][]uint32 // nil: no answer this time
 	now  time.Time
+	read time.Time // when Grafana answered
 	span string
 }
 
-func run(g *Grafana, address string, screen int) {
+func run(g *Grafana, address string, first, page int) {
 	fb, stride, err := openScreen()
 	if err != nil {
 		log.Fatal(err)
@@ -158,7 +160,13 @@ func run(g *Grafana, address string, screen int) {
 		spare <- pics
 	}
 	var fetched atomic.Pointer[Fetched]
-	go fetch(g, news, spare, &moving, &fetched)
+	var answer atomic.Pointer[Answer] // the latest one, Age is not set
+	var answered atomic.Int64         // when, by time.Since(began)
+	began := time.Now()
+	go fetch(g, news, spare, &moving, &fetched, func(d *Data, at time.Time) {
+		answered.Store(int64(at.Sub(began)))
+		answer.Store(&Answer{Data: d})
+	})
 
 	systemNews, systemSpare := make(chan [][]uint32), make(chan [][]uint32, 2)
 	var systemOpen atomic.Bool
@@ -214,8 +222,18 @@ func run(g *Grafana, address string, screen int) {
 	if sensor != "" {
 		go sense(sensor, &sensing, lux)
 	}
+	motionSensor := findMotion("")
+	turning := motionSensor != "" && readSwitch(turnAutoFile)
+	var feeling atomic.Bool
+	feeling.Store(turning)
+	gravity := make(chan Gravity)
+	if motionSensor != "" {
+		go feel(motionSensor, &feeling, gravity)
+	}
 
 	var (
+		screen    = screenDashboard
+		motion    Motion
 		pics      [][]uint32 // the dashboard's pages
 		system    [][]uint32 // the System screen's
 		span      string
@@ -264,7 +282,7 @@ func run(g *Grafana, address string, screen int) {
 		case screen == screenHome:
 			drawHome(body, pressed)
 		case screen == screenSettings:
-			drawSettings(body, Settings{brightness, auto.on, sensor != "", night, sure}, pressed)
+			drawSettings(body, Settings{brightness, auto.on, sensor != "", turning, motionSensor != "", night, sure}, pressed)
 		case screen == screenTouch:
 			drawTouch(body, pressed)
 		case screen == screenCamera:
@@ -390,9 +408,44 @@ func run(g *Grafana, address string, screen int) {
 		}
 		show()
 	}
+	// turnTo keeps the new direction and starts the program again, where it was: every picture gets another shape.
+	// Returns only if that failed.
+	turnTo := func(degrees int) {
+		if err := keep(turnFile, degrees); err != nil {
+			log.Print(err)
+			return
+		}
+		if auto.on { // as bright as now, not as the slider was left
+			if err := keep(levelFile, levelOf(brightness, light.highest)); err != nil {
+				log.Print(err)
+			}
+		}
+		if a := answer.Load(); a != nil {
+			if err := (Answer{a.Data, time.Since(began) - time.Duration(answered.Load())}).write(answerFile); err != nil {
+				log.Print(err)
+			}
+		}
+		self, err := os.Executable()
+		if err != nil {
+			log.Print(err)
+			return
+		}
+		// The new one gets this thread's priority, for all its threads
+		syscall.Setpriority(syscall.PRIO_PROCESS, syscall.Gettid(), 0)
+		log.Print("turning to ", degrees)
+		log.Print(syscall.Exec(self, []string{self, "-url", address, "-screen", strconv.Itoa(screen),
+			"-page", strconv.Itoa(int(math.Round(pos / float64(W))))}, os.Environ()))
+	}
+	turnBySelf := func(on bool) {
+		turning, motion = on, Motion{}
+		feeling.Store(on)
+		if err := keep(turnAutoFile, onOrOff(on)); err != nil {
+			log.Print(err)
+		}
+	}
 	settle := func(i int) { // a button of the settings was tapped
 		pressed = -1
-		t, n, o, a := inCard(i)
+		t, n, o, ta, a := inCard(i)
 		if o >= 0 && o == sure {
 			leaving, sure = true, -1
 			log.Print(powerButton[o].now)
@@ -426,9 +479,14 @@ func run(g *Grafana, address string, screen int) {
 				}
 			}
 		}
+		if ta && motionSensor != "" {
+			turnBySelf(!turning)
+		} else if t >= 0 && turning { // the finger is right
+			turnBySelf(false)
+		}
 		show()
 		if t >= 0 && turns[t].degrees != turn {
-			turnTo(turns[t].degrees, address)
+			turnTo(turns[t].degrees)
 		}
 	}
 	sleep := func() { // or wake
@@ -449,7 +507,13 @@ func run(g *Grafana, address string, screen int) {
 	var path []Touch
 	const slideTime = 220 * time.Millisecond
 	tick := time.NewTicker(time.Second)
-	show()
+	left[first] = float64(page * W)
+	if first == screenDashboard {
+		pos = left[first]
+		show()
+	} else {
+		open(first)
+	}
 	refreshHeader()
 	for {
 		var frame <-chan time.Time
@@ -488,6 +552,14 @@ func run(g *Grafana, address string, screen int) {
 			if auto.on && room.read(l, time.Now()) && !dragging {
 				want = auto.curve.at(room.lux)
 			}
+		case g := <-gravity:
+			// Not in the dark: starting again switches the screen on. Touch and Camera would lose what is on them
+			if way := motion.read(g, time.Now()); turning && way >= 0 && way != turn && !dark && !down && !sliding && !leaving &&
+				screen != screenTouch && screen != screenCamera {
+				turnTo(way)
+				turning = false // it failed, and would fail five times a second
+				feeling.Store(false)
+			}
 		case <-step:
 			b := want
 			if !dark { // else nobody sees it
@@ -522,7 +594,7 @@ func run(g *Grafana, address string, screen int) {
 				} else {
 					spare <- pics
 				}
-				pics, clock, clockAt, good, span = n.pics, n.now, time.Now(), n.now, n.span
+				pics, clock, clockAt, good, span = n.pics, n.now, time.Now(), n.read, n.span
 				if screen == screenDashboard {
 					show()
 				}
@@ -643,25 +715,7 @@ func run(g *Grafana, address string, screen int) {
 	}
 }
 
-// turnTo keeps the new direction and starts the program again, in the settings: every picture gets another shape.
-// Returns only if that failed.
-func turnTo(degrees int, address string) {
-	if err := keep(turnFile, degrees); err != nil {
-		log.Print(err)
-		return
-	}
-	self, err := os.Executable()
-	if err != nil {
-		log.Print(err)
-		return
-	}
-	// The new one gets this thread's priority, for all its threads
-	syscall.Setpriority(syscall.PRIO_PROCESS, syscall.Gettid(), 0)
-	log.Print("turning to ", degrees)
-	log.Print(syscall.Exec(self, []string{self, "-url", address, "-settings"}, os.Environ()))
-}
-
-func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic.Bool, state *atomic.Pointer[Fetched]) {
+func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic.Bool, state *atomic.Pointer[Fetched], got func(*Data, time.Time)) {
 	body := NewPainter(W, bodyH)
 	wait := func() {
 		for moving.Load() {
@@ -670,6 +724,19 @@ func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic
 	}
 	var said, missing string
 	var how Fetched
+	show := func(d *Data, at time.Time) { // at: when it came
+		got(d, at)
+		pics := <-spare
+		for i := range pages {
+			drawPage(body, i, d, wait)
+			body.turned(pics[i])
+		}
+		wait()
+		news <- News{pics, d.Now.Add(time.Since(at)), d.Now, d.span()}
+	}
+	if a := takeAnswer(answerFile); a != nil { // from before the picture was turned
+		show(a.Data, time.Now().Add(-a.Age))
+	}
 	for {
 		start := time.Now()
 		d, err := g.Fetch()
@@ -692,16 +759,10 @@ func fetch(g *Grafana, news chan<- News, spare <-chan [][]uint32, moving *atomic
 			log.Print("on the dashboard but on no page here: ", m)
 			missing = m
 		}
-		got := time.Now()
-		pics := <-spare
-		for i := range pages {
-			drawPage(body, i, d, wait)
-			body.turned(pics[i])
-		}
-		how.at, how.took, how.drew = got, got.Sub(start), time.Since(got)
+		at := time.Now()
+		show(d, at)
+		how.at, how.took, how.drew = at, at.Sub(start), time.Since(at)
 		state.Store(&Fetched{how.at, how.took, how.drew, how.failed})
-		wait()
-		news <- News{pics, d.Now.Add(time.Since(got)), d.span()}
 		time.Sleep(max(d.Refresh-time.Since(start), 5*time.Second))
 	}
 }

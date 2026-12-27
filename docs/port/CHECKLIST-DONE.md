@@ -293,3 +293,13 @@ answers again, and it needs up to 15 ms to start; mainline allowed 36 and 3. The
 state after playing showed: two routes in mainline that lead into each other.
 Not tried: which speaker is left (the user couldn't tell, not even with noise bursts), Samsung's full volume, its equaliser.
 Next: step 34 or any other; 21 when the converter is here.
+
+## 35. ✅ Motion sensor: the screen turns by itself (2026-12-27)
+A switch on the "Which way up" card in Settings, off until switched on. Taken before 34, the user's choice. Sensor: plan, Hardware; how it behaves: plan, The dashboard on the
+screen. Kernel #44 tried by kexec, not flashed yet (`~/firmware/p1-linux/out/p1-build44-step35.img`).
+Verified: the user turned it through all four sides, the picture followed each time. Recorded meanwhile: 0.9 to 1.1 g on the right axis on all four sides; the picture stayed
+when the tablet lay flat. With made-up values: 3 s from turning to the complete picture. A tilt of 0.6 s changes nothing (program's test, not tried by hand).
+Note: mainline's driver knew the chip at once, but its scale was wrong (`port/0013-*.patch`); one reading lying flat showed it. How the chip sits in the tablet came from one
+reading, held tall with the connector down. A restart of `dash` took 6 s with no dashboard, too long for this, so it now hands Grafana's last answer over.
+Not tried: turning in the dark, with a finger on the screen, and with Touch or Camera open.
+Next: step 34 or any other; 21 when the converter is here.

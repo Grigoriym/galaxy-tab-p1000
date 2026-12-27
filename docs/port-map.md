@@ -29,7 +29,7 @@
 | Storage | OneNAND (`s5pc110-onenand`) + eMMC (moviNAND, sdhci) | yes |
 | Display controller | FIMD | yes (Exynos DRM) |
 | **Display path** | FIMD → **CMC623** (Samsung image processor, I2C) → **LVDS** → **LMS700JF** 7" 1024x600 panel, backlight PWM through the CMC623 | **no** (`cmc623`, `lms700` not in mainline). Ours: `port/0004-*.patch` (panel driver with backlight) and `port/0005-*.patch` (FIMD past the mDNIe), working since 2026-12-26. Downstream: `drivers/video/samsung/{tune_cmc623.c,s3cfb_lvds.c,s3cfb_lms700jf.c}`, `drivers/video/backlight/cmc623_pwm_bl.c` |
-| Sensors | BMA020 accel, L3G4200D gyro, AK8973 compass, BH1721 light | light: yes (`bh1750`), working since step 32; accel (relatives in `bma180`) and gyro (`st_gyro`) yes, compass **no**; not tried |
+| Sensors | BMA020 accel, L3G4200D gyro, AK8973 compass, BH1721 light | light: yes (`bh1750`), working since step 32; accel: yes (`bma180`), working since step 35; gyro (`st_gyro`) yes, compass **no**; both not tried |
 | Light behind the touch keys | unknown LED driver chip, told by pulses on one pin | **no**. Ours: `port/0006-*.patch`, working since 2026-12-26 |
 | Cameras | S5K6AAFX (front), ISX005 or S5K5CCGX (back) on FIMC | FIMC yes (`exynos4-is`), front: mainline had a driver until after v6.1 (`s5k6aa`), ours is that one brought to 6.18 (`port/0007-*.patch`); back: **no** driver. Front one takes pictures since step 30 (`port/0009-*.patch`: FIMC's power domain); app: step 31 |
 | 3G modem (DPRAM), HDMI/MHL (SII9234), CMC623 tuning | | skip |

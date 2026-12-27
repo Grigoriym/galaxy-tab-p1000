@@ -128,16 +128,18 @@ type Settings struct {
 	brightness float64 // 0 to 1, below 0 if there is no backlight to control
 	auto       bool
 	sensor     bool // there is one for the light
+	turning    bool // by itself
+	motion     bool // there is a sensor for that
 	night      Night
 	sure       int // the button that waits for a second tap, of powerButtons, -1 for none
 }
 
 // settingsButtons: those of all cards. inCard tells whose one is.
 func settingsButtons() []image.Rectangle {
-	return slices.Concat(turnButtons(), nightButtons(), powerButtons(), []image.Rectangle{autoButton()})
+	return slices.Concat(turnButtons(), nightButtons(), powerButtons(), []image.Rectangle{turnAutoButton(), autoButton()})
 }
 
-func inCard(i int) (turn, night, power int, auto bool) {
+func inCard(i int) (turn, night, power int, turnAuto, auto bool) {
 	turn, night, power = -1, -1, -1
 	n, m, o := len(turns), len(nightButtons()), len(powerButtons())
 	switch {
@@ -148,6 +150,8 @@ func inCard(i int) (turn, night, power int, auto bool) {
 		night = i - n
 	case i < n+m+o:
 		power = i - n - m
+	case i == n+m+o:
+		turnAuto = true
 	default:
 		auto = true
 	}
@@ -178,10 +182,10 @@ func turnButtons() (out []image.Rectangle) {
 }
 
 func drawSettings(p *Painter, s Settings, pressed int) {
-	turn, night, power, auto := inCard(pressed)
+	turn, night, power, turnAuto, auto := inCard(pressed)
 	p.rect(p.Bounds(), background)
 	drawBrightness(p, s, auto)
-	drawTurns(p, turn)
+	drawTurns(p, s, turn, turnAuto)
 	drawNight(p, s.night, night)
 	drawOff(p, s.sure, power)
 }
@@ -208,11 +212,16 @@ func drawBrightness(p *Painter, s Settings, pressed bool) {
 	}
 }
 
-func drawTurns(p *Painter, pressed int) {
+func drawTurns(p *Painter, s Settings, pressed int, switchPressed bool) {
 	r := turnCard
 	p.box(r, 6, card)
 	p.text(r.Min.X+14, r.Min.Y+32, -1, 22, bright, "Which way up")
-	p.text(r.Min.X+14, r.Min.Y+58, -1, 17, dim, "Where the connector for the cable is")
+	if s.motion {
+		p.text(r.Min.X+14, r.Min.Y+58, -1, 17, dim, "Automatic, or where the connector is")
+		onOff(p, turnAutoButton(), s.turning, switchPressed)
+	} else {
+		p.text(r.Min.X+14, r.Min.Y+58, -1, 17, dim, "Where the connector for the cable is")
+	}
 	for i, b := range turnButtons() {
 		c, base := background, b.Max.Y-16
 		if i == pressed {
