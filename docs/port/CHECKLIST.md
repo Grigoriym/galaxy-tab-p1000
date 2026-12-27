@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 33 / 36 (17, 18 and 19 dropped) · **Current step:** 34 (21 waits for the converter)
+**Progress:** 34 / 37 (17, 18 and 19 dropped) · **Current step:** 34 (21 waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -55,7 +55,6 @@ Verify: the compass follows a turn of the tablet, the gyroscope shows about 0 at
 
 Ideas the user wants kept (2026-12-26), not steps yet: one gets a number when the user picks it.
 
-- **More in Settings**: Wi-Fi. Uptime and memory are on the System screen since step 24.
 - **More apps** on the home screen: **the user wants to think about these next** (2026-12-26). None named yet besides System (step 24),
   Touch (step 25) and Camera (step 31). The converter isn't needed for them.
 - **Back camera** (split off from step 28, 2026-12-26). The front one works, but the user doesn't plan to use it: ask before starting. Chip unknown: ISX005 (I2C 0x1a) or S5K5CCGX (0x3c), Samsung's

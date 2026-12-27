@@ -94,7 +94,7 @@ a broken Alpine is to take the card out**.
   RAM shell (in a chroot of the card, with `/dev` and `/proc` mounted).
 
 **Wi-Fi**: `ssh -t -F port/ssh_config tab wifi-join` asks for the network and password (2.4 GHz only with this firmware) and
-stores them on the SD card; from then on it joins at every start. `wpa_supplicant` is an OpenRC service, `udhcpc` runs from
+stores them on the SD card (without a PC: Settings on the tablet, below); from then on it joins at every start. `wpa_supplicant` is an OpenRC service, `udhcpc` runs from
 `/etc/inittab`. SSH works over Wi-Fi too (key only): `ssh -F port/ssh_config tab-wifi`. Its address, 192.168.0.75, is reserved in the router
 (Einstellungen, LAN, Statisches DHCP; 2026-12-26) for the MAC address below, and written in `port/ssh_config`. The RAM shell has `wlan0` but nothing to join a network with.
 - Firmware and NVRAM are in `~/firmware/p1-linux/wifi/` and **in the image**, because the driver is built in and asks for them
@@ -159,6 +159,11 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - Restart and Switch off in Settings ask once more; they run Alpine's `reboot` and `poweroff`, so the card is unmounted first.
   With the dock cable in, Switch off says "Unplug the cable" and does nothing (why: Hardware, Restart); pulled within 20 s, it asks "Really switch off?" by itself. The cable is seen by the
   FSA9480 (`/sys/class/extcon`), by its data lines: a charger it doesn't recognise would be missed. `poweroff` in a shell doesn't check.
+- Wi-Fi (`wifi.go` talks to `wpa_supplicant`'s socket, `wifiscreen.go` is the screen; Settings, Networks): join, forget, type a password again. A network is saved only once it has
+  connected; if it doesn't (wrong password: ~5 s, 25 s at the most) the old one comes back and the card's file stays as it was. Where several saved ones are in range, the one
+  chosen last wins. The file is `wifi-join`'s, with the key and never the password. **`wifi-join` writes a new file with only its own network**: the others are gone after it.
+  Can't do: networks that hide their name, WPA3 alone, a login with a user name, WEP. The list shows the neighbours' names (the card in Settings shows none): **no pictures of it in public**.
+  It searches every 20 s while the list is open. The picture doesn't turn by itself on this screen. The tall Settings screen is full now: another card needs a second page.
 - Which way up: Settings, or `/etc/dash-turn` on the tablet, 0, 90, 180 or 270, then `pkill -x dash`. 270 is tall with the dock connector
   down (in use since 2026-12-26, the user confirmed it), 0 is wide with it on the right. Without the file: 0.
   Tall pages have their own layout. On the PC: `dash-pc -turn 270 -png DIR`.

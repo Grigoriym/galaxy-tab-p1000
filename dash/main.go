@@ -87,9 +87,24 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("home", Header{Now: d.Now, Screen: screenHome}); err != nil {
 		return err
 	}
-	drawSettings(body, Settings{.56, true, true, true, true, Night{true, 23 * 60, 7 * 60}, 1, usualIdle, false}, -1)
+	drawSettings(body, Settings{.56, true, true, true, true, Night{true, 23 * 60, 7 * 60}, 1, usualIdle, false, WifiView{read: true, connected: true}}, -1)
 	if err := save("settings", Header{Now: d.Now, Screen: screenSettings}); err != nil {
 		return err
+	}
+	wifi := exampleWifi()
+	for _, name := range []string{"wifi", "wifi-one", "wifi-password"} {
+		switch name {
+		case "wifi-one":
+			wifi.tapped(wifiButton{do: doNetwork})
+		case "wifi-password":
+			wifi.toList()
+			wifi.tapped(wifiButton{do: doNetwork, what: 3})
+			wifi.typed = "example"
+		}
+		drawWifiScreen(body, wifi, -1)
+		if err := save(name, Header{Now: d.Now, Screen: screenWifi}); err != nil {
+			return err
+		}
 	}
 	drawTouch(body, -1)
 	last := Touch{X: W / 4, Y: H / 2}
@@ -179,6 +194,11 @@ func run(g *Grafana, address string, first, page int) {
 		systemSpare <- pics
 	}
 	go watch(&Monitor{started: time.Now(), fetchState: &fetched}, systemNews, systemSpare, &systemOpen, &moving, opened)
+
+	wifiCommands, wifiNews := make(chan WifiCommand, 1), make(chan WifiView)
+	var wifiOpen, wifiScanning atomic.Bool
+	wifiOpened := make(chan struct{}, 1)
+	go newWifi().serve(wifiCommands, wifiNews, &wifiOpen, &wifiScanning, wifiOpened)
 
 	// One core: the thread that moves the picture goes first when data is being read or drawn meanwhile
 	runtime.GOMAXPROCS(2)
@@ -273,6 +293,8 @@ func run(g *Grafana, address string, first, page int) {
 		leaving   bool // the tablet stops
 		camera    = newCamera()
 		view      CameraView
+		wifi      WifiScreen
+		wifiLater *WifiView // came while a finger was on the list
 	)
 	now := func() time.Time {
 		if clockAt.IsZero() {
@@ -287,7 +309,9 @@ func run(g *Grafana, address string, first, page int) {
 		case screen == screenHome:
 			drawHome(body, pressed)
 		case screen == screenSettings:
-			drawSettings(body, Settings{brightness, auto.on, sensor != "", turning, motionSensor != "", night, sure, idle, cable}, pressed)
+			drawSettings(body, Settings{brightness, auto.on, sensor != "", turning, motionSensor != "", night, sure, idle, cable, wifi.WifiView}, pressed)
+		case screen == screenWifi:
+			drawWifiScreen(body, &wifi, pressed)
 		case screen == screenTouch:
 			drawTouch(body, pressed)
 		case screen == screenCamera:
@@ -310,10 +334,24 @@ func run(g *Grafana, address string, first, page int) {
 		copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
 	}
 	press := func(i int) {
-		if i != pressed {
-			pressed = i
-			show()
+		if i == pressed {
+			return
 		}
+		was := pressed
+		pressed = i
+		if screen != screenWifi {
+			show()
+			return
+		}
+		// only these two, to keep up with someone typing
+		bs := wifi.buttons()
+		for _, n := range []int{was, i} {
+			if n >= 0 && n < len(bs) {
+				drawWifiButton(body, &wifi, bs[n], n == i)
+				body.turnedPart(bodyPic, bs[n].r)
+			}
+		}
+		copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
 	}
 	setLight := func(b float64) {
 		if b == brightness {
@@ -357,6 +395,38 @@ func run(g *Grafana, address string, first, page int) {
 			}()
 		}
 	}
+	wifiSeen := func(s int, lit bool) {
+		wifiScanning.Store(lit && s == screenWifi)
+		wifiOpen.Store(lit && (s == screenWifi || s == screenSettings))
+		if wifiOpen.Load() {
+			select {
+			case wifiOpened <- struct{}{}:
+			default:
+			}
+		}
+	}
+	tapWifi := func(i int) {
+		pressed = -1
+		bs := wifi.buttons()
+		if i >= len(bs) {
+			show()
+			return
+		}
+		b, keys, line := bs[i], wifi.keys, ""
+		line, _ = wifi.line()
+		if c := wifi.tapped(b); c != nil {
+			wifiCommands <- *c // there is room: only one at a time
+		}
+		if now, _ := wifi.line(); wifi.part == wifiType && (b.do == doKey || b.do == doDelete) && wifi.keys == keys && now == line {
+			drawWifiButton(body, &wifi, b, false)
+			body.turnedPart(bodyPic, b.r)
+			drawField(body, &wifi)
+			body.turnedPart(bodyPic, fieldPlace())
+			copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
+			return
+		}
+		show()
+	}
 	open := func(s int) {
 		drop()
 		if screen == screenCamera {
@@ -368,6 +438,8 @@ func run(g *Grafana, address string, first, page int) {
 			camera.start(livePanel())
 		}
 		drawing, sure = false, -1
+		wifi.toList()
+		wifiSeen(s, true)
 		left[screen] = math.Round(pos/float64(W)) * float64(W)
 		screen, pos, pressed, sliding = s, left[s], -1, false
 		if systemOpen.Store(s == screenSystem); s == screenSystem {
@@ -416,6 +488,9 @@ func run(g *Grafana, address string, first, page int) {
 	// turnTo keeps the new direction and starts the program again, where it was: every picture gets another shape.
 	// Returns only if that failed.
 	turnTo := func(degrees int) {
+		if wifi.busy() { // a network half joined would stay like that
+			return
+		}
 		if err := keep(turnFile, degrees); err != nil {
 			log.Print(err)
 			return
@@ -450,7 +525,11 @@ func run(g *Grafana, address string, first, page int) {
 	}
 	settle := func(i int) { // a button of the settings was tapped
 		pressed = -1
-		t, n, o, q, ta, a := inCard(i)
+		t, n, o, q, wi, ta, a := inCard(i)
+		if wi {
+			open(screenWifi)
+			return
+		}
 		if o == switchOff {
 			cable = cableIn("")
 		}
@@ -521,6 +600,7 @@ func run(g *Grafana, address string, first, page int) {
 			log.Print("screen: ", err)
 		}
 		dark = off
+		wifiSeen(screen, !off)
 		if screen == screenSystem { // drawn only while someone sees it
 			if systemOpen.Store(!off); !off {
 				select {
@@ -592,7 +672,7 @@ func run(g *Grafana, address string, first, page int) {
 		case g := <-gravity:
 			// Not in the dark: starting again switches the screen on. Touch and Camera would lose what is on them
 			if way := motion.read(g, time.Now()); turning && way >= 0 && way != turn && !dark && !down && !sliding && !leaving &&
-				screen != screenTouch && screen != screenCamera {
+				screen != screenTouch && screen != screenCamera && screen != screenWifi && !wifi.busy() {
 				turnTo(way)
 				turning = false // it failed, and would fail five times a second
 				feeling.Store(false)
@@ -644,6 +724,8 @@ func run(g *Grafana, address string, first, page int) {
 			if screen == screenSystem {
 				show()
 			}
+		case v := <-wifiNews:
+			wifiLater = &v
 		case t := <-touch:
 			path = append(path[:0], t)
 			for down && t.Down && len(touch) > 0 { // only the newest place counts, except for drawing
@@ -678,6 +760,8 @@ func run(g *Grafana, address string, first, page int) {
 						sketch(path)
 					}
 					press(hit([]image.Rectangle{clearButton()}, t.X, inBody)) // clears at once
+				case screenWifi:
+					press(wifi.at(t.X, inBody))
 				case screenCamera:
 					press(hit([]image.Rectangle{shutter()}, t.X, inBody))
 				}
@@ -710,6 +794,8 @@ func run(g *Grafana, address string, first, page int) {
 					open(apps[pressed].screen)
 				} else if screen == screenSettings && pressed >= 0 {
 					settle(pressed)
+				} else if screen == screenWifi && pressed >= 0 {
+					tapWifi(pressed)
 				} else if screen == screenTouch {
 					press(-1)
 				} else if screen == screenCamera && pressed >= 0 {
@@ -732,6 +818,17 @@ func run(g *Grafana, address string, first, page int) {
 		case k := <-keys:
 			used = time.Now()
 			if !dark && !leaving && (k == keyHome || k == keyBack) && screen != screenHome {
+				if k == keyBack && screen == screenWifi && !down {
+					if wifi.busy() {
+						break
+					}
+					if wifi.back() {
+						show()
+					} else {
+						open(screenSettings)
+					}
+					break
+				}
 				open(screenHome)
 				moving.Store(down)
 			}
@@ -742,6 +839,13 @@ func run(g *Grafana, address string, first, page int) {
 			if k == 1 {
 				sliding = false
 				moving.Store(false)
+			}
+		}
+		if !down && wifiLater != nil { // the list must not move under a finger
+			wifi.news(*wifiLater)
+			wifiLater = nil
+			if screen == screenWifi && !dark || screen == screenSettings && !dragging {
+				show()
 			}
 		}
 		if !down && !sliding && !leaving {

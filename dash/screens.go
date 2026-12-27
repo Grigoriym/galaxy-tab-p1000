@@ -15,6 +15,7 @@ const (
 	screenSystem
 	screenTouch
 	screenCamera
+	screenWifi // from the Settings, no tile
 	screenCount
 )
 
@@ -106,15 +107,16 @@ func iconHome(p *Painter, x, y float64, c color.RGBA) {
 
 // Settings: one card each
 
-var brightnessCard, turnCard, nightCard, idleCard, powerCard image.Rectangle
+var brightnessCard, turnCard, nightCard, idleCard, wifiCard, powerCard image.Rectangle
 
 func layoutSettings() {
 	if W < H {
 		brightnessCard = image.Rect(margin, margin, W-margin, 168)
-		turnCard = image.Rect(margin, 176, W-margin, 456)
-		nightCard = image.Rect(margin, 464, W-margin, 696)
-		idleCard = image.Rect(margin, 704, W-margin, 792)
-		powerCard = image.Rect(margin, 800, W-margin, 900)
+		turnCard = image.Rect(margin, 176, W-margin, 444)
+		nightCard = image.Rect(margin, 452, W-margin, 684)
+		idleCard = image.Rect(margin, 692, W-margin, 768)
+		wifiCard = image.Rect(margin, 776, W-margin, 852)
+		powerCard = image.Rect(margin, 860, W-margin, 936)
 		return
 	}
 	const middle = 460
@@ -123,6 +125,7 @@ func layoutSettings() {
 	idleCard = image.Rect(margin, 416, middle, 504)
 	turnCard = image.Rect(middle+margin, margin, W-margin, 288)
 	powerCard = image.Rect(middle+margin, 296, W-margin, 408)
+	wifiCard = image.Rect(middle+margin, 416, W-margin, 504)
 }
 
 // Settings is what the screen shows
@@ -136,14 +139,15 @@ type Settings struct {
 	sure       int // the button that waits for a second tap, of powerButtons, -1 for none
 	idle       Idle
 	cable      bool // in the dock connector
+	wifi       WifiView
 }
 
 // settingsButtons: those of all cards. inCard tells whose one is.
 func settingsButtons() []image.Rectangle {
-	return slices.Concat(turnButtons(), nightButtons(), powerButtons(), idleButtons(), []image.Rectangle{turnAutoButton(), autoButton()})
+	return slices.Concat(turnButtons(), nightButtons(), powerButtons(), idleButtons(), []image.Rectangle{wifiCardButton(), turnAutoButton(), autoButton()})
 }
 
-func inCard(i int) (turn, night, power, idle int, turnAuto, auto bool) {
+func inCard(i int) (turn, night, power, idle int, wifi, turnAuto, auto bool) {
 	turn, night, power, idle = -1, -1, -1, -1
 	n, m, o, q := len(turns), len(nightButtons()), len(powerButtons()), len(idleButtons())
 	switch {
@@ -157,6 +161,8 @@ func inCard(i int) (turn, night, power, idle int, turnAuto, auto bool) {
 	case i < n+m+o+q:
 		idle = i - n - m - o
 	case i == n+m+o+q:
+		wifi = true
+	case i == n+m+o+q+1:
 		turnAuto = true
 	default:
 		auto = true
@@ -188,12 +194,13 @@ func turnButtons() (out []image.Rectangle) {
 }
 
 func drawSettings(p *Painter, s Settings, pressed int) {
-	turn, night, power, idle, turnAuto, auto := inCard(pressed)
+	turn, night, power, idle, wifi, turnAuto, auto := inCard(pressed)
 	p.rect(p.Bounds(), background)
 	drawBrightness(p, s, auto)
 	drawTurns(p, s, turn, turnAuto)
 	drawNight(p, s.night, night)
 	drawIdle(p, s.idle, idle)
+	drawWifiCard(p, s.wifi, wifi)
 	drawOff(p, s.sure, power, s.cable)
 }
 

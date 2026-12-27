@@ -258,13 +258,15 @@ func TestIdle(t *testing.T) {
 
 func TestEachSettingsButtonHasItsCard(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
-		if a, b, c, q, d, e := inCard(-1); a != -1 || b != -1 || c != -1 || q != -1 || d || e {
+		if a, b, c, q, f, d, e := inCard(-1); a != -1 || b != -1 || c != -1 || q != -1 || d || e || f {
 			t.Error("none")
 		}
 		for i, r := range settingsButtons() {
-			turn, night, power, idle, turnAuto, auto := inCard(i)
+			turn, night, power, idle, wifi, turnAuto, auto := inCard(i)
 			in := map[int]image.Rectangle{turn: turnCard}
-			if turnAuto {
+			if wifi {
+				in = map[int]image.Rectangle{0: wifiCard}
+			} else if turnAuto {
 				in = map[int]image.Rectangle{0: turnCard}
 			} else if auto {
 				in = map[int]image.Rectangle{0: brightnessCard}

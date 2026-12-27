@@ -333,3 +333,12 @@ the Home key wakes it; the System screen was still there after waking, and the p
 Note: the first camera test tested nothing: the screen was already dark, so the first tap only woke it. The screenshots showed it.
 Not tried: a real finger, "Never", the night's times together with this.
 Next: step 34 or 36; 21 when the converter is here.
+
+## 40. ✅ Wi-Fi in Settings (2026-12-27)
+From the backlog, the user's choice while waiting for the converter. A card in Settings opens the list of networks; join, forget, a keyboard for the password. How it behaves: plan, The
+dashboard on the screen. Only `dash/` changed, nothing flashed.
+Verified on the tablet: a wrong password for the home network (simulated touches) was back on the old connection in ~5 s, the saved file unchanged, what was typed still there; then the user typed
+the right one by hand: connected, the old entry replaced, the same key in the file, SSH over Wi-Fi works. Back goes from the keyboard to the list to Settings, Home goes home.
+Note: a screenshot after going back showed the red "Wrong password?" still above the list, where it would have stayed for good; no test had looked for that.
+Not tried on the tablet, only against a made-up `wpa_supplicant` in the tests: forgetting a network, changing to another one, an open one. The wide layout only as pictures on the PC.
+Next: step 34 or 36; 21 when the converter is here.

@@ -56,15 +56,15 @@ func (i Idle) tapped(button int) Idle {
 }
 
 func idleButtons() []image.Rectangle {
-	x, y := idleCard.Max.X-14, idleCard.Min.Y+14
+	x, y := idleCard.Max.X-14, idleCard.Min.Y+(idleCard.Dy()-60)/2
 	return []image.Rectangle{image.Rect(x-264, y, x-192, y+60), image.Rect(x-72, y, x, y+60)}
 }
 
 func drawIdle(p *Painter, i Idle, pressed int) {
-	r, bs := idleCard, idleButtons()
+	r, bs, middle := idleCard, idleButtons(), (idleCard.Min.Y+idleCard.Max.Y)/2
 	p.box(r, 6, card)
-	p.text(r.Min.X+14, r.Min.Y+38, -1, 22, bright, "Screen off")
-	p.text(r.Min.X+14, r.Min.Y+64, -1, 17, dim, "without a touch")
+	p.text(r.Min.X+14, middle-6, -1, 22, bright, "Screen off")
+	p.text(r.Min.X+14, middle+20, -1, 17, dim, "without a touch")
 	p.text((bs[0].Max.X+bs[1].Min.X)/2, bs[0].Min.Y+40, 0, -28, bright, i.String())
 	button(p, bs[0], -32, "–", pressed == 0)
 	button(p, bs[1], -32, "+", pressed == 1)

@@ -160,10 +160,10 @@ func cableIn(root string) bool {
 }
 
 func powerButtons() (out []image.Rectangle) {
-	w := (powerCard.Dx() - 2*14 - 12) / 2
+	w, edge := (powerCard.Dx()-2*14-12)/2, min(14, (powerCard.Dy()-60)/2)
 	for i := range powerButton {
 		x := powerCard.Min.X + 14 + i*(w+12)
-		out = append(out, image.Rect(x, powerCard.Min.Y+14, x+w, powerCard.Max.Y-14))
+		out = append(out, image.Rect(x, powerCard.Min.Y+edge, x+w, powerCard.Max.Y-edge))
 	}
 	return
 }
