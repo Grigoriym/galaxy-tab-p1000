@@ -183,12 +183,19 @@ restart bring it back; `dash/install.sh` replaces it again. `/etc/inittab` then 
   `ffmpeg -f rawvideo -pix_fmt bgr0 -s 1024x600 -i fb.raw -vf hflip,vflip -frames:v 1 shot.png`.
 
 **The log of the previous boot** is in RAM (`ramoops`, 0x5f300000): `mount -t pstore p /tmp/ps`, then `console-ramoops-0`.
-It survives a kexec; a watchdog reset was not tried.
+It survives a kexec, a restart and a watchdog reset, not a power cut.
+**Crashes and hangs** (since step 38, `dash/install.sh` sets it up): after a kernel panic or oops the tablet restarts in 5 s (`/etc/sysctl.d/crash.conf`), when it hangs
+in 30 s (BusyBox `watchdog` in `/etc/inittab`). `dash/last-start` says once per start why it started: "On purpose", "Crash", "Froze" or "Power was off".
+It's on System, About; all starts are in `/var/log/starts/list` (UTC), with the kernel log of the last 5 crashes and freezes next to it.
+- "Froze" means the log just stops. Holding Power and switching on at once may look the same, not tried.
+- Not covered: a hang before Alpine's `default` runlevel is up, and a dashboard that stands still while the system runs on (one that ends is started again).
+- An oops at every start would be a restart loop: take the card out, the RAM shell has none of this.
+- Try it: `sync; echo c > /proc/sysrq-trigger` (crash), `kill -STOP $(pidof watchdog)` (hang). To switch the watchdog off: delete its line in `/etc/inittab`, `kill -HUP 1`, `pkill -x watchdog`.
 **Trying a kernel that may hang**: put `s3c2410_wdt.tmr_atboot=1 watchdog.open_timeout=60` in `bootargs` in the DTS. If nothing
 opens `/dev/watchdog` in a minute the tablet should restart into the flashed kernel (that part was never needed yet). When it's up:
 `exec 3>/dev/watchdog; printf V >&3; exec 3>&-`, or it restarts too.
 
-**It went away: hung or off?** Look at the current on the lab supply before pressing anything: 0 A is off (power: check the limit), more is hung.
+**It went away: hung or off?** Wait a minute, a hang ends by itself (above). Then look at the current on the lab supply before pressing anything: 0 A is off (power: check the limit), more is hung.
 Switching it on again loses the log in RAM.
 
 **Read chip registers** (only reads): `p1regs mem ADDR COUNT`, `p1regs i2c BUS CHIP REG COUNT [w]`, numbers in hex.

@@ -315,3 +315,12 @@ Note: the first scans found nothing and it looked like a deaf radio. The phone w
 Trying another way of sharing the antenna crashed the Wi-Fi firmware, and it couldn't come back: its files were only in the initramfs. Now on the card too.
 Not tried: pairing, a connection, sound over Bluetooth. After the flash a scan ran but no visible phone was near, so finding one was only seen after a kexec.
 Next: step 34 or 36; 21 when the converter is here.
+
+## 38. ✅ Restarts by itself, and says why (2026-12-27)
+Not from the list: the user asked about self-diagnostics while waiting for the converter. Watchdog, restart after a crash, saved logs, "Last restart" on the System
+screen. Nothing flashed, kernel #46 had all it needs. How it works: plan, Crashes and hangs.
+Verified on the tablet: a normal restart and a kexec are "On purpose"; a kernel crash made on purpose was back in 27 s as "Crash", with the panic in the saved log; with the
+watchdog's program stopped it restarted by itself, back in 49 s, as "Froze". About shows it. Under full load with 160 MB written to the card (~25 s) no false restart.
+Note: the kernel already restarted after a panic, but only after 120 s; a hang would have stayed.
+Not tried: "Power was off" (the log was gone after a cold start, but the script wasn't there yet), a real hang of the kernel, a long time under load. Step 21's tests will show the first and the last.
+Next: step 34 or 36; 21 when the converter is here.

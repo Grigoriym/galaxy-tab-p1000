@@ -330,6 +330,7 @@ func TestMonitorReadsTheTablet(t *testing.T) {
 	put(policy+"stats/time_in_state", "1000000 25\n100000 75\n")
 	put("/sys/class/extcon/extcon0/state", "USB-HOST=0\nUSB=1\nSDP=1\n")
 	put("/proc/uptime", "1417.23 1338.85\n")
+	put("/run/last-start", "Froze\n")
 	put("/proc/sys/kernel/version", "#28 PREEMPT Sat Dec 26 15:15:18 CET 2026\n")
 	for i, r := range [][3]string{{"vddarm", "enabled", "1250000"}, {"CAM_A_2.8V", "disabled", "2800000"},
 		{"CAM_IO_2.8V", "enabled", "2800000"}, {"MOTOR_3.4V", "disabled", "3400000"}, {"TOUCH_EN", "enabled", ""}} {
@@ -356,7 +357,7 @@ func TestMonitorReadsTheTablet(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 	m.look()
-	if m.mhz != 800 || m.core != 1.25 || m.lowest != 3.94 || !m.cable || m.uptime != 1417.23 || m.build != "#28, 26 Dec 2026" || m.fetched.failed != 3 {
+	if m.mhz != 800 || m.core != 1.25 || m.lowest != 3.94 || !m.cable || m.uptime != 1417.23 || m.why != "Froze" || m.build != "#28, 26 Dec 2026" || m.fetched.failed != 3 {
 		t.Errorf("%+v", m.System)
 	}
 	if len(m.speeds) != 2 || m.speeds[1] != (speed{100, .75}) {

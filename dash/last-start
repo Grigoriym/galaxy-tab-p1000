@@ -1,0 +1,30 @@
+#!/bin/sh
+# On the tablet, once per start (/etc/local.d/last-start.start): why did it start? The kernel log of the time before is in RAM and is still
+# there after a restart, not after a power cut. Adds a line to /var/log/starts/list and leaves the answer in /run/last-start for the
+# System screen. After a crash or a freeze it keeps that log too, the last 5.
+[ ! -e /run/last-start ] || exit 0
+D=/var/log/starts P=/run/pstore
+mkdir -p $D $P
+mount -t pstore pstore $P || exit 1
+old=$P/console-ramoops-0
+if [ ! -s $old ]; then
+	why="Power was off"
+elif grep -q "Kernel panic - not syncing" $old; then
+	why="Crash"
+elif tail -n 20 $old | grep -qE "reboot: (Restarting system|Power down|System halted)|kexec_core: Starting new kernel"; then
+	why="On purpose"
+else
+	why="Froze"
+fi
+case $why in Crash|Froze)
+	f=$D/$(date -u +%Y%m%d-%H%M%S)-$why.log
+	cat $P/* > "$f"
+	ls $D/*-Crash.log $D/*-Froze.log 2>/dev/null | sort -r | tail -n +6 | while read -r o; do rm "$o"; done
+esac
+# A crash's own record stays in RAM until it is deleted, the next start would find it again
+rm -f $P/dmesg-ramoops-*
+umount $P
+echo "$(date -u '+%F %T') UTC  $why" >> $D/list
+tail -n 200 $D/list > $D/list.new && mv $D/list.new $D/list
+sync
+echo "$why" > /run/last-start

@@ -53,6 +53,7 @@ type System struct {
 	rate      float64 // Mbit/s
 
 	kernel, build, alpine string
+	why                   string // it started, from dash/last-start
 	uptime, own           float64 // seconds
 	cardUsed, cardSize    float64 // MB
 	ownMemory             float64
@@ -189,6 +190,9 @@ func (m *Monitor) look() {
 	m.kernel = m.read("/proc/sys/kernel/osrelease")
 	m.build = buildOf(m.read("/proc/sys/kernel/version"))
 	m.alpine = m.read("/etc/alpine-release")
+	if m.why = m.read("/run/last-start"); m.why == "" {
+		m.why = "–"
+	}
 	up, _, _ := strings.Cut(m.read("/proc/uptime"), " ")
 	m.uptime, m.own = parse(up, 1), time.Since(m.started).Seconds()
 	m.ownMemory = megabytes(m.read("/proc/self/status"), "VmRSS")

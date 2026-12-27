@@ -205,11 +205,11 @@ func drawTabletCard(p *Painter, r image.Rectangle, s *System) {
 	p.text(r.Min.X+14, r.Min.Y+40, -1, -28, bright, "Samsung Galaxy Tab, 2010")
 	p.text(r.Min.X+14, r.Min.Y+78, -1, -28, named["green"], "Linux "+s.kernel)
 	for i, f := range [][2]string{
-		{"Kernel build", s.build}, {"System", "Alpine Linux " + s.alpine}, {"Running for", duration(s.uptime)},
+		{"Kernel build", s.build}, {"System", "Alpine Linux " + s.alpine}, {"Running for", duration(s.uptime)}, {"Last restart", s.why},
 		{"Processor", "ARM Cortex-A8, 1 core"}, {"Memory", say(s.memory, 0) + " MB"},
 		{"SD card", say(s.cardUsed, 0) + " of " + say(s.cardSize, 0) + " MB used"},
 	} {
-		fact(p, r, 118+i*32, f[0], f[1])
+		fact(p, r, 112+i*29, f[0], f[1])
 	}
 }
 
@@ -274,7 +274,7 @@ func iconSystem(p *Painter, r image.Rectangle) { // a chip
 func exampleSystem() *System {
 	s := &System{mhz: 800, core: 1.2, lowest: 3.94, cable: true, memory: 572, channel: "Channel 11, 2462 MHz", rate: 65,
 		speeds: []speed{{1000, .12}, {800, .09}, {400, .05}, {200, .11}, {100, .63}},
-		kernel: "6.18.0", build: "#1, 1 Jan 2026", alpine: "3.0.0", uptime: 90000, own: 4000, cardUsed: 500, cardSize: 900, ownMemory: 40,
+		kernel: "6.18.0", build: "#1, 1 Jan 2026", alpine: "3.0.0", why: "Power was off", uptime: 90000, own: 4000, cardUsed: 500, cardSize: 900, ownMemory: 40,
 		light: 40, lightMax: 80, fetched: Fetched{time.Now().Add(-12 * time.Second), 1100 * time.Millisecond, 2300 * time.Millisecond, 2}}
 	for i := range kernelLines {
 		s.log = append(s.log, KernelLine{6, float64(i) * 1.7, "usb 1-1: a made-up message, number " + strconv.Itoa(i)})

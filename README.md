@@ -17,7 +17,7 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 | SD card, eMMC | yes; the system runs from the SD card, the eMMC is only read |
 | USB | serial console and network over the dock cable, SSH |
 | CPU speed, power chip, fuel gauge | yes |
-| Restart, switch off | yes |
+| Restart, switch off | yes; it restarts by itself after a crash or a hang, and keeps the log |
 | Trying a kernel without flashing | yes, with kexec over USB or Wi-Fi |
 | Front camera | yes: live picture and photos in 1280x960, 15 pictures per second |
 | Light sensor | yes: the brightness can follow the light in the room |
