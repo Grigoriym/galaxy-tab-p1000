@@ -1,5 +1,5 @@
 #!/bin/sh
-# On the tablet, started by /etc/inittab. The dashboard's address is in /etc/dash-url, what the settings keep in /etc/dash-turn, /etc/dash-turn-auto, /etc/dash-brightness and /etc/dash-night, the log in /tmp/dash.log
+# On the tablet, started by /etc/inittab. The dashboard's address is in /etc/dash-url, what the settings keep in /etc/dash-turn, /etc/dash-turn-auto, /etc/dash-brightness, /etc/dash-night and /etc/dash-idle, the log in /tmp/dash.log
 # ntpd corrects the clock over Wi-Fi: keep that for the next start. The dashboard doesn't wait, it uses Grafana's time.
 (
 	for i in $(seq 120); do

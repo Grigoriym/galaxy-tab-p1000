@@ -87,7 +87,7 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("home", Header{Now: d.Now, Screen: screenHome}); err != nil {
 		return err
 	}
-	drawSettings(body, Settings{.56, true, true, true, true, Night{true, 23 * 60, 7 * 60}, 1}, -1)
+	drawSettings(body, Settings{.56, true, true, true, true, Night{true, 23 * 60, 7 * 60}, 1, usualIdle}, -1)
 	if err := save("settings", Header{Now: d.Now, Screen: screenSettings}); err != nil {
 		return err
 	}
@@ -208,6 +208,10 @@ func run(g *Grafana, address string, first, page int) {
 	if err != nil {
 		log.Print(nightFile, ": ", err)
 	}
+	idle, err := readIdle(idleFile)
+	if err != nil {
+		log.Print(idleFile, ": ", err)
+	}
 	auto, err := readAuto(autoFile)
 	if err != nil {
 		log.Print(autoFile, ": ", err)
@@ -262,7 +266,7 @@ func run(g *Grafana, address string, first, page int) {
 		sliding   bool
 		sure      = -1 // the button that waits for a second tap
 		sureAt    time.Time
-		dark      bool // night: the panel is off
+		dark      bool // the panel is off
 		waking    bool // the finger that woke it is still down
 		used      = time.Now()
 		leaving   bool // the tablet stops
@@ -282,7 +286,7 @@ func run(g *Grafana, address string, first, page int) {
 		case screen == screenHome:
 			drawHome(body, pressed)
 		case screen == screenSettings:
-			drawSettings(body, Settings{brightness, auto.on, sensor != "", turning, motionSensor != "", night, sure}, pressed)
+			drawSettings(body, Settings{brightness, auto.on, sensor != "", turning, motionSensor != "", night, sure, idle}, pressed)
 		case screen == screenTouch:
 			drawTouch(body, pressed)
 		case screen == screenCamera:
@@ -445,7 +449,7 @@ func run(g *Grafana, address string, first, page int) {
 	}
 	settle := func(i int) { // a button of the settings was tapped
 		pressed = -1
-		t, n, o, ta, a := inCard(i)
+		t, n, o, q, ta, a := inCard(i)
 		if o >= 0 && o == sure {
 			leaving, sure = true, -1
 			log.Print(powerButton[o].now)
@@ -463,6 +467,12 @@ func run(g *Grafana, address string, first, page int) {
 		if n >= 0 {
 			night = night.tapped(n)
 			if err := keep(nightFile, night); err != nil {
+				log.Print(err)
+			}
+		}
+		if q >= 0 {
+			idle = idle.tapped(q)
+			if err := keep(idleFile, idle.seconds()); err != nil {
 				log.Print(err)
 			}
 		}
@@ -490,18 +500,31 @@ func run(g *Grafana, address string, first, page int) {
 		}
 	}
 	sleep := func() { // or wake
-		off := night.at(now()) && time.Since(used) > nightWait
+		untouched := time.Since(used)
+		atNight := night.at(now()) && untouched > nightWait
+		off := atNight || idle.over(untouched)
 		if off == dark || leaving || off && (down || sliding) {
 			return
 		}
-		if off && screen != screenDashboard {
+		if off && atNight && screen != screenDashboard {
 			open(screenDashboard)
+			refreshHeader()
+		} else if off && screen == screenCamera { // it has power only while someone looks
+			open(screenHome)
 			refreshHeader()
 		}
 		if err := blank(off); err != nil {
 			log.Print("screen: ", err)
 		}
 		dark = off
+		if screen == screenSystem { // drawn only while someone sees it
+			if systemOpen.Store(!off); !off {
+				select {
+				case opened <- struct{}{}:
+				default:
+				}
+			}
+		}
 	}
 	w := float64(W)
 	var path []Touch

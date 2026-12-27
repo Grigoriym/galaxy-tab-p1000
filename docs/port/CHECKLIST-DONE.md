@@ -324,3 +324,12 @@ watchdog's program stopped it restarted by itself, back in 49 s, as "Froze". Abo
 Note: the kernel already restarted after a panic, but only after 120 s; a hang would have stayed.
 Not tried: "Power was off" (the log was gone after a cold start, but the script wasn't there yet), a real hang of the kernel, a long time under load. Step 21's tests will show the first and the last.
 Next: step 34 or 36; 21 when the converter is here.
+
+## 39. ✅ The screen goes off by itself (2026-12-27)
+Not from the list: the user wanted it as phones have it. "Screen off" in Settings, 30 s to 30 min or Never; 2 minutes until changed. How it behaves: plan, The dashboard on the screen.
+Only `dash/` changed, nothing flashed.
+Verified on the tablet, with simulated touches: set to 30 s it was on after 20 s and off after 36 s, set to 2 min it went off too; the touch that woke it didn't press the button under it;
+the Home key wakes it; the System screen was still there after waking, and the program's load fell from 18% to 5% in the dark; from the Camera screen the camera was off too. The setting is in its file.
+Note: the first camera test tested nothing: the screen was already dark, so the first tap only woke it. The screenshots showed it.
+Not tried: a real finger, "Never", the night's times together with this.
+Next: step 34 or 36; 21 when the converter is here.

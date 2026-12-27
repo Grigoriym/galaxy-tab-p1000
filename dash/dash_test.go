@@ -199,13 +199,47 @@ func TestNight(t *testing.T) {
 	}
 }
 
+func TestIdle(t *testing.T) {
+	if usualIdle.over(2*time.Minute) || !usualIdle.over(2*time.Minute+1) || Idle(0).over(day*time.Minute) {
+		t.Error("over")
+	}
+	i, words := idleChoices[0].tapped(0), ""
+	for range len(idleChoices) + 1 {
+		words += i.String() + ", "
+		i = i.tapped(1)
+	}
+	if words != "30 s, 1 min, 2 min, 5 min, 10 min, 30 min, Never, Never, " || i.tapped(0) != Idle(30*time.Minute) {
+		t.Error(words, i)
+	}
+	file := filepath.Join(t.TempDir(), "idle")
+	if i, err := readIdle(file); err != nil || i != usualIdle {
+		t.Error(i, err)
+	}
+	for _, want := range idleChoices {
+		if err := keep(file, want.seconds()); err != nil {
+			t.Fatal(err)
+		}
+		if i, err := readIdle(file); err != nil || i != want {
+			t.Error(i, want, err)
+		}
+	}
+	for _, s := range []string{"", "-30", "45", "x"} {
+		if err := keep(file, s); err != nil {
+			t.Fatal(err)
+		}
+		if i, err := readIdle(file); err == nil || i != usualIdle {
+			t.Error(s, i)
+		}
+	}
+}
+
 func TestEachSettingsButtonHasItsCard(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
-		if a, b, c, d, e := inCard(-1); a != -1 || b != -1 || c != -1 || d || e {
+		if a, b, c, q, d, e := inCard(-1); a != -1 || b != -1 || c != -1 || q != -1 || d || e {
 			t.Error("none")
 		}
 		for i, r := range settingsButtons() {
-			turn, night, power, turnAuto, auto := inCard(i)
+			turn, night, power, idle, turnAuto, auto := inCard(i)
 			in := map[int]image.Rectangle{turn: turnCard}
 			if turnAuto {
 				in = map[int]image.Rectangle{0: turnCard}
@@ -215,6 +249,8 @@ func TestEachSettingsButtonHasItsCard(t *testing.T) {
 				in = map[int]image.Rectangle{night: nightCard}
 			} else if power >= 0 {
 				in = map[int]image.Rectangle{power: powerCard}
+			} else if idle >= 0 {
+				in = map[int]image.Rectangle{idle: idleCard}
 			}
 			for n, c := range in {
 				if n < 0 || !r.In(c) {

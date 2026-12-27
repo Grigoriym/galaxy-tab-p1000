@@ -20,6 +20,7 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 | Restart, switch off | yes; it restarts by itself after a crash or a hang, and keeps the log |
 | Trying a kernel without flashing | yes, with kexec over USB or Wi-Fi |
 | Front camera | yes: live picture and photos in 1280x960, 15 pictures per second |
+| Screen off by itself | yes, after a time without a touch (30 s to 30 min, or never); a touch wakes it |
 | Light sensor | yes: the brightness can follow the light in the room |
 | Motion sensor | yes: the picture can turn with the tablet |
 | Sound | the two speakers; headphones and microphone not done |

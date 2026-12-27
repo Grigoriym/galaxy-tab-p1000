@@ -138,7 +138,7 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
   touch and when the night begins. Nothing else may switch it on (user, 2026-12-26).
   FIMC writes the live picture into the screen's memory by itself (the framebuffer as a DMA buffer, a "compose" rectangle in it): 14 a second, ~0% CPU. So
   nothing may be drawn there meanwhile (`copyAround`), and `camera.stop` comes before the next screen is drawn. Tap to saved file: ~2-3 s.
-- Settings keep `/etc/dash-brightness` (4-80, set again at every start), `/etc/dash-turn`, `/etc/dash-turn-auto` and `/etc/dash-night`. Turning starts the
+- Settings keep `/etc/dash-brightness` (4-80, set again at every start), `/etc/dash-turn`, `/etc/dash-turn-auto`, `/etc/dash-night` and `/etc/dash-idle`. Turning starts the
   program again, on the same screen and page; it hands Grafana's last answer over in `/run/dash-answer`, so the dashboard is back in ~2 s (6 s without). The
   graphs on the System screen start empty again.
 - Turning by itself (`motion.go`, off until switched on in Settings, needs kernel #44, with an older one there is no switch): five readings a second, only while this is on.
@@ -149,8 +149,10 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
   `/etc/dash-auto`: `on` or `off` and the slider's place (0-1) at 0, 10, 50, 200, 1000 and 3000 lux. Moving the slider bends the curve near the present light; delete the
   file and `pkill -x dash` to forget that. Brighter counts after 2 s, darker after 5 s, small changes not at all. The sensor is read twice a second, only while this is on.
   To test without a lamp: `echo 215 > /tmp/raw; mount --bind /tmp/raw /sys/bus/iio/devices/iio:device1/in_illuminance_raw`, write other numbers into it, `umount` it at the end.
+- Screen off without a touch (`idle.go`, "Screen off" in Settings: 30 s to 30 min or Never, 2 min until changed; `/etc/dash-idle`, in seconds, 0 is never): the whole
+  panel goes off at any time of the day. A touch or a key only wakes it, on the same screen; only the camera closes, to the home screen. While it is dark the System screen isn't drawn.
 - Dark at night (`night.go`, off until switched on in Settings): the whole panel is off between two times, by Grafana's clock and time zone.
-  A touch or a key only wakes it; after a minute without one it goes back to the dashboard and dark. Before the first answer
+  A touch or a key only wakes it; after a minute without one it goes back to the dashboard and dark (with "Screen off" at 30 s: dark sooner, on the same screen). Before the first answer
   from Grafana it stays on. The file, `23:00 07:00 on`, is read only at the start: `pkill -x dash` after changing it by hand.
 - Light behind the keys (`KeyLight` in `tablet.go`): on at any touch or key, off 10 s after the last one and whenever the panel is dark. Always the
   brighter of its two levels.
@@ -165,10 +167,11 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - 16 s from kernel start to a complete picture, ~6% CPU, 39 MB (the whole tablet: 81 of 572 MB). No answer for 2.5 minutes: a red
   "No answer since" at the top, the old picture stays.
 - Usual check once in a while, not a step and nothing waits for it: `uptime`, `VmRSS` in `/proc/$(pidof dash)/status` (29 MB at the start, 43
-  after an hour of use; since step 24 62 after an hour, 78 at the most; well above 85 would be a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 21:49 (step 27).
+  after an hour of use; since step 24 62 after an hour, 78 at the most; since step 39 92 once every screen and the camera had been open, and level there for a minute of steady use; well above 100 would be a leak), `/tmp/dash.log`, and whether the page is current. Runs since 2026-12-26 21:49 (step 27).
 - After a restart of the program wait with `rm /tmp/dash.log; pkill -x dash; until grep -qs "first complete" /tmp/dash.log; do sleep 1; done`.
 - To test without a finger: `dash/touch.py` (taps, swipes, pictures of the screen; it writes to `/dev/input/event0` and reads `/dev/fb0`). Wait for "first complete picture" in the
   *new* log first: right after an install the old one is still there, and touches get lost.
+  If the screen is dark, the first tap or swipe only wakes it: begin with one that may be lost.
 - Grafana's own page for comparison, on the dev PC: headless Firefox over Marionette works, headless Brave never finishes on it.
 
 **Grafana in a browser** (step 15, not in use since step 20, its packages are still on the card): `port/make-kiosk.sh [URL]` and a
