@@ -306,12 +306,12 @@ Not tried: turning in the dark, with a finger on the screen, and with Touch or C
 Next: step 34 or any other; 21 when the converter is here.
 
 ## 37. ✅ Bluetooth (2026-12-27)
-Taken before 34, the user's choice. No patch needed: device tree, config and Samsung's firmware file. Tested with kernels #45 and #46 by kexec, **#46 not flashed yet**
-(`~/firmware/p1-linux/out/p1-build46-step37.img`). How to use it: plan, Bluetooth.
+Taken before 34, the user's choice. No patch needed: device tree, config and Samsung's firmware file. Tested with kernels #45 and #46 by kexec, then #46 flashed (user's OK,
+`~/firmware/p1-linux/out/p1-build46-step37.img`): it starts by itself, dashboard complete after 15.9 s, Bluetooth, motion and light sensor, sound card and camera are there. How to use it: plan, Bluetooth.
 Verified: the tablet found the user's phone in every scan while its pairing screen was open, and the phone found the tablet. Wi-Fi lost no ping while Bluetooth went off and on 6 times and while
 its part of the chip lost its reset 3 times; dashboard complete 15.9 s after the start.
 **Only half true: "Wi-Fi works meanwhile".** It stays connected, but nearly stops during a scan (numbers in the plan).
 Note: the first scans found nothing and it looked like a deaf radio. The phone wasn't visible, and the PC, taken for comparison, hears nothing itself. The phone finding the tablet settled it.
 Trying another way of sharing the antenna crashed the Wi-Fi firmware, and it couldn't come back: its files were only in the initramfs. Now on the card too.
-Not tried: pairing, a connection, sound over Bluetooth, a cold start.
+Not tried: pairing, a connection, sound over Bluetooth. After the flash a scan ran but no visible phone was near, so finding one was only seen after a kexec.
 Next: step 34 or 36; 21 when the converter is here.
