@@ -157,6 +157,8 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - Light behind the keys (`KeyLight` in `tablet.go`): on at any touch or key, off 10 s after the last one and whenever the panel is dark. Always the
   brighter of its two levels.
 - Restart and Switch off in Settings ask once more; they run Alpine's `reboot` and `poweroff`, so the card is unmounted first.
+  With the dock cable in, Switch off says "Unplug the cable" and does nothing (why: Hardware, Restart); pulled within 20 s, it asks "Really switch off?" by itself. The cable is seen by the
+  FSA9480 (`/sys/class/extcon`), by its data lines: a charger it doesn't recognise would be missed. `poweroff` in a shell doesn't check.
 - Which way up: Settings, or `/etc/dash-turn` on the tablet, 0, 90, 180 or 270, then `pkill -x dash`. 270 is tall with the dock connector
   down (in use since 2026-12-26, the user confirmed it), 0 is wide with it on the right. Without the file: 0.
   Tall pages have their own layout. On the PC: `dash-pc -turn 270 -png DIR`.
@@ -320,6 +322,9 @@ according to Samsung's code, not measured). `dash` sets it, but only when it cha
   and charge mean nothing without a battery.
 - FSA9480: I2C on gpj2-7/gpj2-3, 0x25. On the PC's Genesys hub it reports a normal USB port (dev1 0x4).
 - Restart: watchdog. SWRESET switches the tablet off. `poweroff -f` works (0 A).
+- **Switched off with the dock cable in, Power doesn't start it; it started when the cable was pulled** (user, 2026-12-27, once, with "Switch off" in Settings). The log in RAM was gone.
+  Samsung's kernel never switches off with a charger connected, it restarts instead (`p1_power_off` in `mach-p1.c`); ours just lets go of PS_HOLD. Why the power chip then ignores
+  the button isn't known. 0 A on the lab supply doesn't prove "off" while the cable is in: USB may be feeding it.
 - Reboot into download mode: the stock kernel writes REBOOT_MODE into the param partition in OneNAND
   (`drivers/misc/param/param.c`). Means writing that flash, so not without the user's OK.
 - Sound chip: WM8994 revision D, I2C on mp05-3 (data) and mp05-2 (clock), 0x1a, bus 8. Power: `CODEC_LDO_EN` gpf3-4, for its own two regulators. Clock: 24 MHz crystal on the processor's XCLKOUT.

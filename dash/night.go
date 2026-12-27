@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"image"
+	"log"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -19,6 +21,7 @@ const (
 	nightStep = 30          // minutes, for each tap in the settings
 	nightWait = time.Minute // without a touch, before it goes dark
 	sureWait  = 5 * time.Second
+	cableWait = 20 * time.Second // the same, to unplug the cable
 	day       = 24 * 60
 )
 
@@ -136,6 +139,26 @@ var powerButton = []struct{ name, sure, now, command string }{
 	{"Switch off", "Really switch off?", "Switching off", "poweroff"},
 }
 
+const switchOff = 1 // of powerButton
+
+// cableIn: is there something in the dock connector that may give power? Switched off like that, the tablet doesn't
+// start again with its Power button until the cable is out. Samsung's kernel doesn't switch off then either.
+func cableIn(root string) bool {
+	files, _ := filepath.Glob(root + "/sys/class/extcon/*/state")
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			log.Print("cable: ", err)
+		}
+		for _, line := range strings.Fields(string(b)) {
+			if name, is, _ := strings.Cut(line, "="); is == "1" && name != "USB-HOST" { // that one takes power
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func powerButtons() (out []image.Rectangle) {
 	w := (powerCard.Dx() - 2*14 - 12) / 2
 	for i := range powerButton {
@@ -145,13 +168,15 @@ func powerButtons() (out []image.Rectangle) {
 	return
 }
 
-// drawOff: sure is the button that was tapped once, -1 for none
-func drawOff(p *Painter, sure, pressed int) {
+// drawOff: sure is the button that was tapped once, -1 for none; cable: it is in
+func drawOff(p *Painter, sure, pressed int, cable bool) {
 	p.box(powerCard, 6, card)
 	for i, b := range powerButtons() {
 		name := powerButton[i].name
 		if i == sure {
-			name = powerButton[i].sure
+			if name = powerButton[i].sure; cable && i == switchOff {
+				name = "Unplug the cable"
+			}
 			p.box(b, 8, named["red"])
 			b = b.Inset(3)
 		}

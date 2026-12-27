@@ -135,6 +135,7 @@ type Settings struct {
 	night      Night
 	sure       int // the button that waits for a second tap, of powerButtons, -1 for none
 	idle       Idle
+	cable      bool // in the dock connector
 }
 
 // settingsButtons: those of all cards. inCard tells whose one is.
@@ -193,7 +194,7 @@ func drawSettings(p *Painter, s Settings, pressed int) {
 	drawTurns(p, s, turn, turnAuto)
 	drawNight(p, s.night, night)
 	drawIdle(p, s.idle, idle)
-	drawOff(p, s.sure, power)
+	drawOff(p, s.sure, power, s.cable)
 }
 
 func drawBrightness(p *Painter, s Settings, pressed bool) {

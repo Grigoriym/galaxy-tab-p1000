@@ -87,7 +87,7 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("home", Header{Now: d.Now, Screen: screenHome}); err != nil {
 		return err
 	}
-	drawSettings(body, Settings{.56, true, true, true, true, Night{true, 23 * 60, 7 * 60}, 1, usualIdle}, -1)
+	drawSettings(body, Settings{.56, true, true, true, true, Night{true, 23 * 60, 7 * 60}, 1, usualIdle, false}, -1)
 	if err := save("settings", Header{Now: d.Now, Screen: screenSettings}); err != nil {
 		return err
 	}
@@ -266,6 +266,7 @@ func run(g *Grafana, address string, first, page int) {
 		sliding   bool
 		sure      = -1 // the button that waits for a second tap
 		sureAt    time.Time
+		cable     bool // in the dock connector. Only looked at while "Switch off" waits
 		dark      bool // the panel is off
 		waking    bool // the finger that woke it is still down
 		used      = time.Now()
@@ -286,7 +287,7 @@ func run(g *Grafana, address string, first, page int) {
 		case screen == screenHome:
 			drawHome(body, pressed)
 		case screen == screenSettings:
-			drawSettings(body, Settings{brightness, auto.on, sensor != "", turning, motionSensor != "", night, sure, idle}, pressed)
+			drawSettings(body, Settings{brightness, auto.on, sensor != "", turning, motionSensor != "", night, sure, idle, cable}, pressed)
 		case screen == screenTouch:
 			drawTouch(body, pressed)
 		case screen == screenCamera:
@@ -450,7 +451,10 @@ func run(g *Grafana, address string, first, page int) {
 	settle := func(i int) { // a button of the settings was tapped
 		pressed = -1
 		t, n, o, q, ta, a := inCard(i)
-		if o >= 0 && o == sure {
+		if o == switchOff {
+			cable = cableIn("")
+		}
+		if o >= 0 && o == sure && !(o == switchOff && cable) {
 			leaving, sure = true, -1
 			log.Print(powerButton[o].now)
 			drawLeaving(body, powerButton[o].now)
@@ -564,7 +568,17 @@ func run(g *Grafana, address string, first, page int) {
 			}
 			return
 		case <-tick.C:
-			if sure >= 0 && !down && time.Since(sureAt) > sureWait {
+			if sure == switchOff && !down {
+				if in := cableIn(""); in != cable {
+					cable, sureAt = in, time.Now()
+					show()
+				}
+			}
+			wait := sureWait
+			if sure == switchOff && cable {
+				wait = cableWait
+			}
+			if sure >= 0 && !down && time.Since(sureAt) > wait {
 				sure = -1
 				show()
 			}

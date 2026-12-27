@@ -199,6 +199,29 @@ func TestNight(t *testing.T) {
 	}
 }
 
+func TestCable(t *testing.T) {
+	root := t.TempDir()
+	if cableIn(root) {
+		t.Error("no such chip")
+	}
+	if powerButton[switchOff].command != "poweroff" {
+		t.Error("another button")
+	}
+	dir := filepath.Join(root, "sys/class/extcon/extcon0")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for state, want := range map[string]bool{"USB-HOST=0\nUSB=1\nDCP=0\nSDP=1\n": true, "USB-HOST=0\nUSB=0\nDCP=1\n": true,
+		"USB-HOST=0\nUSB=0\nDCP=0\n": false, "USB-HOST=1\nUSB=0\n": false} {
+		if err := os.WriteFile(filepath.Join(dir, "state"), []byte(state), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := cableIn(root); got != want {
+			t.Error(state, got)
+		}
+	}
+}
+
 func TestIdle(t *testing.T) {
 	if usualIdle.over(2*time.Minute) || !usualIdle.over(2*time.Minute+1) || Idle(0).over(day*time.Minute) {
 		t.Error("over")

@@ -31,6 +31,8 @@ open onto the same 5 V. No 30-pin to USB-C adapter found for Samsung's plug (App
   leaves 0.3 A: test full load for long, and again while it starts.
 - Power back on the battery wires alone doesn't start it. With 5 V at the dock connector it starts: cable plugged in while off, and
   cable left in while the supply was off for 10 s. The SD card's file system recovered by itself each time.
+- **With the dock cable always in, "Switch off" is a trap**: Power didn't start it again until the cable was pulled (plan, Hardware, Restart). The dashboard's button refuses
+  with the cable in since 2026-12-27; check that it sees the charger too, a tablet built in that way can then only be restarted.
 
 In this order: 1. converter alone, set the voltage. 2. Lab supply (5 V) -> converter -> tablet, full load. 3. Charger instead of the lab
 supply. 4. Charger at the dock connector too: does it start the tablet as the PC does, and do converter and the tablet's own
