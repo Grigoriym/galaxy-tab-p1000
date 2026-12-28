@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Touches the tablet's screen from the PC and takes pictures of it. Places are pixels as the eye sees them (tall: 600 x 1024).
-dash/touch.py [--wifi] STEP...    a step: tap:X,Y  swipe:X1,X2,Y  wait:SECONDS  shot:FILE.png
-Example: dash/touch.py tap:300,30 tap:150,470 wait:1 shot:/tmp/live.png     (header, then the System tile)"""
-import os, struct, subprocess, sys, time
+dash/touch.py [--wifi] STEP...    a step: app:NAME  tap:X,Y  swipe:X1,X2,Y  wait:SECONDS  shot:FILE.png
+Example: dash/touch.py app:System wait:1 shot:/tmp/live.png
+app: opens it by its tile's name, whichever way up the tablet is (someone may have turned it: a place that was right before can be another tile now)"""
+import os, re, struct, subprocess, sys, time
 
 steps = sys.argv[1:]
 host = "tab"
@@ -19,6 +20,16 @@ def place(x, y):  # the touchscreen counts in the panel's pixels, 0-1023 and 0-5
     return (3, 0, px), (3, 1, py)
 
 
+def tile(name):  # its middle; the same as homeTiles() in screens.go
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "screens.go")) as f:
+        names = re.findall(r'^\t\{"([^"]+)", screen', f.read(), re.M)
+    if name not in names:
+        sys.exit("no such app: %s, only %s" % (name, ", ".join(names)))
+    w, head, columns, gap = (1024, 44, 3, 24) if turn in (0, 180) else (600, 80, 2, 24)
+    i, wide = names.index(name), (w - gap * (columns + 1)) // columns
+    return gap + i % columns * (wide + gap) + wide // 2, head + gap + i // columns * (230 + gap) + 115
+
+
 def send(*events):
     pipe.stdin.write(b"".join(struct.pack("<IIHHi", 0, 0, *e) for e in events + ((0, 0, 0),)))
     pipe.stdin.flush()
@@ -27,11 +38,13 @@ def send(*events):
 pipe = subprocess.Popen(SSH + ["cat > /dev/input/event0"], stdin=subprocess.PIPE)
 for step in steps:
     kind, _, rest = step.partition(":")
-    if kind == "tap":
-        send((1, 0x14A, 1), *place(*map(int, rest.split(","))))
-        time.sleep(0.1)
-        send((1, 0x14A, 0))
-        time.sleep(0.5)
+    if kind in ("tap", "app"):
+        # an app: the header twice, the first tap may only wake the screen
+        for at in [tuple(map(int, rest.split(",")))] if kind == "tap" else [(300, 20), (300, 20), tile(rest)]:
+            send((1, 0x14A, 1), *place(*at))
+            time.sleep(0.1)
+            send((1, 0x14A, 0))
+            time.sleep(0.5)
     elif kind == "swipe":
         x1, x2, y = map(int, rest.split(","))
         send((1, 0x14A, 1), *place(x1, y))

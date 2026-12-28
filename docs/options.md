@@ -46,3 +46,11 @@ official update 2.3 (Gingerbread).
 | CyanogenMod 11 (Android 4.4) | existed, community, 2015 |
 | postmarketOS | does not exist |
 | Mainline Linux | SoC supported, this tablet not: a porting project |
+
+## The same on an old phone (asked 2026-12-28, nothing bought)
+Alpine and `dash/` on a phone: take one that postmarketOS supports already, then there is no kernel to port. Models from memory, not checked:
+Moto G4 Play (LCD, removable battery, the best fit), Poco F1, OnePlus 6/6T (OLED: a fixed picture can burn in). To check before buying: the device's page in
+postmarketOS's wiki, that the bootloader can be unlocked, whether it runs without its battery. What in `dash/` is made for this tablet only:
+- 1024x600, 32 bits a pixel (`openScreen`, `panelW`), the places and text sizes made for it, and `/dev/fb0`
+- the touchscreen found by its name (`maXTouch`), and touch reports of 16 bytes (`decodeTouch`): a 64-bit kernel's are 24
+- `build.sh` builds for 32-bit ARM; camera, the power card and the keys' light are this hardware's
