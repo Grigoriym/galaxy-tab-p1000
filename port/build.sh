@@ -53,7 +53,7 @@ dir /etc 0755 0 0
 file /etc/passwd $P/passwd 0644 0 0
 file /etc/udhcpd.conf $P/udhcpd.conf 0644 0 0
 file /etc/host_ed25519 $W/ssh/host_ed25519 0600 0 0
-# Wi-Fi and Bluetooth: the drivers are built in and ask for these before the SD card is there. Not ours to publish
+# Wi-Fi and Bluetooth: the drivers are built in and ask for these before the storage is there. Not ours to publish
 dir /lib/firmware 0755 0 0
 dir /lib/firmware/brcm 0755 0 0
 file /lib/firmware/brcm/brcmfmac4329-sdio.bin $W/wifi/brcmfmac4329-sdio.bin 0644 0 0

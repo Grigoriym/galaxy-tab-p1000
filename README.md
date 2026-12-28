@@ -14,7 +14,7 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
 | Screen, backlight | yes, with our own panel driver (CMC623 + LVDS panel) |
 | Touchscreen, touch keys and the light behind them, buttons | yes |
 | Wi-Fi (BCM4329) | yes, 2.4 GHz; networks are chosen on the tablet, with a keyboard on the screen for the password |
-| SD card, eMMC | yes; the system runs from the SD card, the eMMC is only read |
+| SD card, eMMC | yes; the system runs from the eMMC, or from an SD card if one with the system is in the slot |
 | USB | serial console and network over the dock cable, SSH |
 | CPU speed, power chip, fuel gauge | yes |
 | Restart, switch off | yes; it restarts by itself after a crash or a hang, and keeps the log |

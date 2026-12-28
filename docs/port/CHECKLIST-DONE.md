@@ -342,3 +342,11 @@ the right one by hand: connected, the old entry replaced, the same key in the fi
 Note: a screenshot after going back showed the red "Wrong password?" still above the list, where it would have stayed for good; no test had looked for that.
 Not tried on the tablet, only against a made-up `wpa_supplicant` in the tests: forgetting a network, changing to another one, an open one. The wide layout only as pictures on the PC.
 Next: step 34 or 36; 21 when the converter is here.
+
+## 41. ✅ The system on the internal storage (2026-12-28)
+Not from the backlog: the user got a 32 GB SD card, the system moved to it from the 1 GB one, then to the eMMC (user's decision, Android's data erased). `port/init` starts from the card if
+it is in, else from the eMMC. How: plan, Alpine. Kernel #47 flashed (user's OK).
+Verified: every file, owner and permission compared after both copies (only `fstab` and the running log differ); by kexec with the card and with its label hidden; after the flash from the card,
+then with the card out: Alpine from `mmcblk0p1`, Wi-Fi, the dashboard's program running, no storage errors. In `dash/` the System screen says Storage instead of SD card.
+Not tried: the RAM shell with this `init` (neither label there). The eMMC doesn't report its wear.
+Next: step 34 or 36; 21 when the converter is here.

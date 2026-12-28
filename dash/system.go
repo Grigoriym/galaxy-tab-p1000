@@ -207,7 +207,7 @@ func drawTabletCard(p *Painter, r image.Rectangle, s *System) {
 	for i, f := range [][2]string{
 		{"Kernel build", s.build}, {"System", "Alpine Linux " + s.alpine}, {"Running for", duration(s.uptime)}, {"Last restart", s.why},
 		{"Processor", "ARM Cortex-A8, 1 core"}, {"Memory", say(s.memory, 0) + " MB"},
-		{"SD card", say(s.cardUsed, 0) + " of " + say(s.cardSize, 0) + " MB used"},
+		{"Storage", say(s.cardUsed, 0) + " of " + say(s.cardSize, 0) + " MB used"},
 	} {
 		fact(p, r, 112+i*29, f[0], f[1])
 	}

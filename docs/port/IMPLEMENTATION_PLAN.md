@@ -8,7 +8,7 @@ drivers and the dock pins: [../port-map.md](../port-map.md).
 - Start from the sister phone (Galaxy S, `s5pv210-aries.dtsi`), take every pin, address and voltage from
   Samsung's own kernel for this tablet (`mach-p1.c`, `gpio-p1.h`), never from aries unchecked.
 - Only the KERNEL partition is written. Describe only the hardware a step needs.
-- Test kernels run from RAM (kexec). The system is on the SD card; nothing writes to the eMMC.
+- Test kernels run from RAM (kexec). The system is on the eMMC since 2026-12-28 (Alpine, below).
 
 ## Switch it on
 1. Supply **4.2 V, never above**, limit **2 A** (at 1.2 A it switches off under load), output off. Leads straight onto the
@@ -50,7 +50,7 @@ After the flash's reboot, replug USB or adb doesn't see the tablet.
 Not checked: Wi-Fi/sound/camera on the BOJJ2 kernel. Never flash the bootloader.
 
 ## Our kernel (`port/`, build with `port/build.sh`, ~1 min, flashes nothing)
-Linux 6.18.71 + BusyBox, runs from RAM and hands over to Alpine if the SD card has it (Alpine, below). Sources, toolchain,
+Linux 6.18.71 + BusyBox, runs from RAM and hands over to Alpine on an SD card or the eMMC (Alpine, below). Sources, toolchain,
 output in `~/firmware/p1-linux/`. `shim.S` runs first: turns MMU and caches
 off, paints four bands and points the display at 0x5f000000, where Linux's early console writes until the display
 driver starts (~2 s, see Screen). build.sh applies the patches only to a clean tree: after
@@ -62,7 +62,7 @@ working Wi-Fi can't be reached that way: power off and on, or the cable.
 It sends the image over USB and `/bin/p1kexec` starts it at 0x32000000, like the bootloader does.
 The new kernel is only in RAM: `reboot -f` or a power cycle brings the flashed one back. So keep a known-good
 one flashed, and a kernel that hangs costs a power cycle.
-Flashed now: build #46 (2026-12-27, Bluetooth), a copy is `~/firmware/p1-linux/out/p1-build46-step37.img`; the one before is
+Flashed now: build #47 (2026-12-28, starts from the eMMC too), a copy is `~/firmware/p1-linux/out/p1-build47-internal.img`; before it #46 (`p1-build46-step37.img`, knows only the SD card); the one before is
 `p1-build44-step35.img` (`p1-test.img` changes with every build). Check which one runs: `port/tabsh 'uname -v'`.
 From #29 on, don't kexec an image older than #29: the display clock is off then, and the old `shim.S` writes to
 the display controller without switching it on (would probably hang, not tried).
@@ -81,9 +81,12 @@ the PC. Key login only. Copy a file: `ssh -F port/ssh_config tab 'cat > /tmp/x' 
 - The PC's ModemManager holds the serial port for ~25 s after each start, looking for a modem. `tabsh` waits for
   it; `--kexec` checks over SSH first. SSH works during that time.
 
-**Alpine** (`port/make-alpine.sh`, `port/alpine-install.sh`): ext4 with the label `tabroot` on the SD card. The initramfs
-waits up to 5 s for that label and starts `/sbin/init` from it. Not found: the RAM shell, as before. So **the way out of
-a broken Alpine is to take the card out**.
+**Alpine** (`port/make-alpine.sh`, `port/alpine-install.sh`): ext4, on the eMMC (label `tabinternal`, `mmcblk0p1`) and on the 32 GB SD card (label `tabroot`). The initramfs
+waits up to 3 s for `tabroot`, then takes `tabinternal`, and starts `/sbin/init` from it; neither: the RAM shell. **The card wins if it is in the slot**, so
+**the way out of a broken Alpine is to put the card in**. Left in, new settings and photos go to the card. The card is a copy of 2026-12-28, nothing updates it.
+- The label is also in each one's own `/etc/fstab`: after copying a system, change it there.
+- `make-alpine.sh` only makes SD cards. It needs the RAM shell or Alpine on the eMMC running (the second not tried).
+- To the eMMC (done 2026-12-28 from Alpine on the card): `blkdiscard -f /dev/mmcblk0` (4 s; 157 places read back empty), one partition from sector 8192, `mkfs.ext4 -L tabinternal`, tar from a bind mount of `/`.
 - Install a package: `apk add NAME` over Wi-Fi. Without Wi-Fi, through the PC:
   `ssh -F port/ssh_config -R 8080:dl-cdn.alpinelinux.org:80 tab 'http_proxy=http://127.0.0.1:8080 apk add NAME'`.
   Its `/etc/apk/repositories` says http for this; packages are signed.
@@ -93,11 +96,11 @@ a broken Alpine is to take the card out**.
   cards with the tablet off; from the RAM shell partition as in `alpine-install.sh`, format with `mke2fs` and its libraries out of the archive (chroot; needs `libgcc_s` too),
   label `tabroot`, unpack with `--numeric-owner`. All files compared by checksum. The archive is in `~/firmware/p1-linux/card-backup/` (has the Wi-Fi password and SSH keys: never in git).
 - Alpine has its own copies of `p1kexec` and `p1regs` in `/bin`, made at install time: `--put` newer ones there.
-- To test the fallback without taking the card out: `tune2fs -L hidden`, kexec, and set `tabroot` again from the
-  RAM shell (in a chroot of the card, with `/dev` and `/proc` mounted).
+- To test a start without the card while it is in: `tune2fs -L hidden /dev/mmcblk2p1`, kexec, then `tabroot` again. For the RAM shell hide `tabinternal` too and set it back
+  from there (in a chroot, with `/dev` and `/proc` mounted).
 
 **Wi-Fi**: `ssh -t -F port/ssh_config tab wifi-join` asks for the network and password (2.4 GHz only with this firmware) and
-stores them on the SD card (without a PC: Settings on the tablet, below); from then on it joins at every start. `wpa_supplicant` is an OpenRC service, `udhcpc` runs from
+stores them in Alpine (without a PC: Settings on the tablet, below); from then on it joins at every start. `wpa_supplicant` is an OpenRC service, `udhcpc` runs from
 `/etc/inittab`. SSH works over Wi-Fi too (key only): `ssh -F port/ssh_config tab-wifi`. Its address, 192.168.0.75, is reserved in the router
 (Einstellungen, LAN, Statisches DHCP; 2026-12-26) for the MAC address below, and written in `port/ssh_config`. The RAM shell has `wlan0` but nothing to join a network with.
 - Firmware and NVRAM are in `~/firmware/p1-linux/wifi/` and **in the image**, because the driver is built in and asks for them
@@ -108,7 +111,7 @@ stores them on the SD card (without a PC: Settings on the tablet, below); from t
   on stdin, 127 signal in dBm, 12 rate in 0.5 Mbit/s (`chipAsks` in `dash/monitor.go`; a scan gave the same signal within 2 dBm).
 - MAC address: 00:90:4c:c5:34:23, the placeholder in Samsung's NVRAM file. The real one is in EFS, not read.
 
-- **If the Wi-Fi chip's firmware crashes** ("Firmware has halted or crashed", seen once, step 37), the driver loads it again from `/lib/firmware/brcm` on the SD card: the files
+- **If the Wi-Fi chip's firmware crashes** ("Firmware has halted or crashed", seen once, step 37), the driver loads it again from `/lib/firmware/brcm` in Alpine: the files
   have to be there too (since 2026-12-27; `alpine-install.sh` copies them, not tried on a new card). By hand, over the cable: write `eb300000.mmc` to `unbind`, then `bind`, in
   `/sys/bus/platform/drivers/s3c-sdhci/`. Then `pkill -x udhcpc`: it holds on to the old `wlan0` and never gets an address, inittab starts it again. The crash's own recovery with the files there wasn't seen.
 
@@ -148,7 +151,7 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
   - The screen stays on, at night too, as long as something is shown; without a sender or a piano "Screen off" counts again. When the piano comes back it lights up.
 - Touch (`scratch.go`): draws the finger's path, a dot for each report, and says where it is, in the same pixels as `dash/touch.py`.
 - Camera (`photo.go` the screen, `camera.go` the hardware; needs kernel #38, with an older one it says so): live picture, mirrored like a mirror, and a button.
-  A photo is 1280x960, upright for the way the tablet is set, not mirrored, `/root/photos/photo-DATE-TIME.jpg` on the SD card, for root only; refused below
+  A photo is 1280x960, upright for the way the tablet is set, not mirrored, `/root/photos/photo-DATE-TIME.jpg`, for root only; refused below
   50 MB free. To the PC: `dash/photos.sh [--wifi] [DIR]`. The camera has power only while this screen is open; it closes after 2 minutes without a
   touch and when the night begins. Nothing else may switch it on (user, 2026-12-26).
   FIMC writes the live picture into the screen's memory by itself (the framebuffer as a DMA buffer, a "compose" rectangle in it): 14 a second, ~0% CPU. So
@@ -220,7 +223,7 @@ in 30 s (BusyBox `watchdog` in `/etc/inittab`). `dash/last-start` says once per 
 It's on System, About; all starts are in `/var/log/starts/list` (UTC), with the kernel log of the last 5 crashes and freezes next to it.
 - "Froze" means the log just stops. Holding Power and switching on at once may look the same, not tried.
 - Not covered: a hang before Alpine's `default` runlevel is up, and a dashboard that stands still while the system runs on (one that ends is started again).
-- An oops at every start would be a restart loop: take the card out, the RAM shell has none of this.
+- An oops at every start would be a restart loop: the RAM shell has none of this. To get there: flash #46 (download mode) with no card in, it doesn't know the eMMC.
 - Try it: `sync; echo c > /proc/sysrq-trigger` (crash), `kill -STOP $(pidof watchdog)` (hang). To switch the watchdog off: delete its line in `/etc/inittab`, `kill -HUP 1`, `pkill -x watchdog`.
 **Trying a kernel that may hang**: put `s3c2410_wdt.tmr_atboot=1 watchdog.open_timeout=60` in `bootargs` in the DTS. If nothing
 opens `/dev/watchdog` in a minute the tablet should restart into the flashed kernel (that part was never needed yet). When it's up:
@@ -421,7 +424,7 @@ PIT, in order; its sizes match the bml sizes below). Never flash 1, 4, 5.
   7680, 337920, 89088, 35840, 16384. Names: Partitions, above.
 - Mounts: stl3 /efs, stl6 /mnt/.lfs (j4fs), stl9 /system, stl10 /dbdata,
   stl11 /cache (all rfs but stl6), mmcblk0p2 /data, mmcblk0p1 /mnt/sdcard.
-- eMMC 15552512 KB: p1 13455328, p2 1738752, p3 358400.
+- eMMC 15552512 KB: p1 13455328, p2 1738752, p3 358400 (Android's; erased 2026-12-28, one ext4 partition now).
 - Its toolbox has no grep or head: filter on the PC.
 
 The ~2.6 GB of old files on the internal storage: the user doesn't need them (2026-12-25), not opened.

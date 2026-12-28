@@ -1,6 +1,6 @@
 # Mainline Linux on the GT-P1000: checklist
 
-**Progress:** 34 / 37 (17, 18 and 19 dropped) · **Current step:** 34 (21 waits for the converter)
+**Progress:** 35 / 38 (17, 18 and 19 dropped) · **Current step:** 34 (21 waits for the converter)
 
 Reference (how to switch on, flash, talk to it; what is known): [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Finished steps: [CHECKLIST-DONE.md](CHECKLIST-DONE.md). Rules for "do step N": `CLAUDE.md`, Multi-session work.
@@ -30,7 +30,7 @@ open onto the same 5 V. No 30-pin to USB-C adapter found for Samsung's plug (App
   run gave 1.10). With the supply limited to 1.2 A it switched off twice, though a cold start had worked. The converter's 1.5 A
   leaves 0.3 A: test full load for long, and again while it starts.
 - Power back on the battery wires alone doesn't start it. With 5 V at the dock connector it starts: cable plugged in while off, and
-  cable left in while the supply was off for 10 s. The SD card's file system recovered by itself each time.
+  cable left in while the supply was off for 10 s. The file system (then on the SD card) recovered by itself each time.
 - **With the dock cable always in, "Switch off" is a trap**: Power didn't start it again until the cable was pulled (plan, Hardware, Restart). The dashboard's button refuses
   with the cable in since 2026-12-27; check that it sees the charger too, a tablet built in that way can then only be restarted.
 

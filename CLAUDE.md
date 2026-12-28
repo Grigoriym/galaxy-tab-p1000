@@ -67,7 +67,7 @@ show (label data, connector) is in the Homebox entry.
   the Grafana dashboard, never copied here; `dash/pages.go` only says where each panel goes.
 - **2026-12-26: no ready-made desktop.** `dash/` has its own home screen: Dashboard, Settings, System (what the tablet says about itself), Touch (a place to draw, to test the touchscreen), Camera, Remote, room for more. It starts with the dashboard.
 - **2026-12-28: Remote shows the piano** (`../esp32-piano`), in the tablet's own layout, not a copy of the piano's small screen. **Read only**: the tablet doesn't control the piano. It isn't opened by itself (user), and stays lit while the piano is shown. The piano sends all its values always; a change of that format is agreed with that project first.
-- **2026-12-26: Camera app:** pictures stay on the tablet's SD card (`dash/photos.sh` copies them), and only the open app may switch the camera on. The user doesn't plan to use the camera: no work on its picture quality unless asked.
+- **2026-12-26: Camera app:** pictures stay on the tablet (`dash/photos.sh` copies them), and only the open app may switch the camera on. The user doesn't plan to use the camera: no work on its picture quality unless asked.
 - **2026-12-26: the usual hardware gets done just in case** (sound, motion sensor, compass, gyroscope, Bluetooth: steps 33 to 37), no use for it planned.
 - **2026-12-21: goal = port mainline Linux to it** (user: "fine with
   breaking new grounds"). Nobody has done this tablet (see
@@ -75,6 +75,8 @@ show (label data, connector) is in the Homebox entry.
   and is the starting point. Only the kernel partition gets flashed; **the
   bootloader is never touched** (that is the brick risk), so stock can
   be put back from download mode (USB port matters: `docs/port/IMPLEMENTATION_PLAN.md`).
+- **2026-12-28: the system runs from the internal 16 GB (eMMC)**, no SD card in the slot. Android's data there was erased (user: no use for Android 2.2; the previous owner's files not kept).
+  The 32 GB card has the same system as of that day and is the rescue disk: put in, the tablet starts from it.
 - **2026-12-26: not sent upstream** (kernel, postmarketOS), don't propose it again; instead this repository is public since that day: `github.com/Grigoriym/galaxy-tab-p1000`. Pushed when a step is done (user, 2026-12-27: otherwise it gets forgotten), after a look through the unpushed commits for the things below.
   So nothing with the IMEI, serial number, keys or passwords gets committed, no built images or flash dumps, no Samsung files.
   Licences: Apache-2.0, `port/` GPL-2.0.
