@@ -89,6 +89,9 @@ a broken Alpine is to take the card out**.
   Its `/etc/apk/repositories` says http for this; packages are signed.
 - New card: start the tablet without a card, put the new one in, `port/make-alpine.sh --erase-sd`. It erases the card in
   the slot and refuses anything that isn't an SD card. Changes made by hand in Alpine are not in the script.
+- **Move to another card with everything kept** (done 2026-12-28, 1 GB to 32 GB): in Alpine `mount --bind / /run/cardcopy` and tar that to the PC over SSH; swap the
+  cards with the tablet off; from the RAM shell partition as in `alpine-install.sh`, format with `mke2fs` and its libraries out of the archive (chroot; needs `libgcc_s` too),
+  label `tabroot`, unpack with `--numeric-owner`. All files compared by checksum. The archive is in `~/firmware/p1-linux/card-backup/` (has the Wi-Fi password and SSH keys: never in git).
 - Alpine has its own copies of `p1kexec` and `p1regs` in `/bin`, made at install time: `--put` newer ones there.
 - To test the fallback without taking the card out: `tune2fs -L hidden`, kexec, and set `tabroot` again from the
   RAM shell (in a chroot of the card, with `/dev` and `/proc` mounted).
