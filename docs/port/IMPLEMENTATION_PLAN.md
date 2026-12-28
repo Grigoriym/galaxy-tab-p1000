@@ -191,7 +191,7 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - To test without a finger: `dash/touch.py` (taps, swipes, pictures of the screen; it writes to `/dev/input/event0` and reads `/dev/fb0`). Wait for "first complete picture" in the
   *new* log first: right after an install the old one is still there, and touches get lost.
   If the screen is dark, the first tap or swipe only wakes it: begin with one that may be lost.
-  Open a screen with `app:Remote` (new, not yet tried on the tablet: check its first picture), not with a place noted before: the tablet turns by itself, and such a tap once opened the camera (2026-12-28). Over Wi-Fi: `--wifi`.
+  Open a screen with `app:Remote`, not with a place noted before: the tablet turns by itself, and such a tap once opened the camera (2026-12-28). Over Wi-Fi: `--wifi`.
 - To try another setting (`/etc/dash-*`): write it, `pkill -x dash`, wait 9 s, only then put the old one back, else the program reads the old one. The running
   program keeps the test value until the next `pkill`. Is the screen dark: `/sys/class/graphics/fb0/blank`, 0 is on, 4 is off.
 - How long drawing takes on the tablet itself: `GOARCH=arm GOARM=7 go test -c` in the container of `dash/build.sh`, copy the file to the tablet's `/tmp`, run it with
