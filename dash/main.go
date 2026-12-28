@@ -5,6 +5,7 @@
 package main
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"image"
@@ -121,6 +122,14 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("camera", Header{Now: d.Now, Screen: screenCamera}); err != nil {
 		return err
 	}
+	drawRemoteWaits(body, remoteWaiting)
+	if err := save("remote", Header{Now: d.Now, Screen: screenRemote}); err != nil {
+		return err
+	}
+	drawPiano(body, nil, examplePiano())
+	if err := save("piano", Header{Now: d.Now, Screen: screenRemote}); err != nil {
+		return err
+	}
 	for i, title := range systemPages {
 		drawSystem(body, i, exampleSystem(), func() {})
 		if err := save("system-"+title, Header{Now: d.Now, Screen: screenSystem, Page: i}); err != nil {
@@ -195,6 +204,7 @@ func run(g *Grafana, address string, first, page int) {
 	}
 	go watch(&Monitor{started: time.Now(), fetchState: &fetched}, systemNews, systemSpare, &systemOpen, &moving, opened)
 
+	remoteNews := make(chan RemoteNews)
 	wifiCommands, wifiNews := make(chan WifiCommand, 1), make(chan WifiView)
 	var wifiOpen, wifiScanning atomic.Bool
 	wifiOpened := make(chan struct{}, 1)
@@ -256,45 +266,50 @@ func run(g *Grafana, address string, first, page int) {
 	}
 
 	var (
-		screen    = screenDashboard
-		motion    Motion
-		pics      [][]uint32 // the dashboard's pages
-		system    [][]uint32 // the System screen's
-		span      string
-		pos       float64              // left edge of what is shown, in pixels from the first page's
-		left      [screenCount]float64 // pos of the screens that aren't shown
-		clock     time.Time
-		clockAt   time.Time // when clock was right, by the tablet's own running time
-		good      time.Time // last answer, by clock
-		down      bool
-		moved     bool // since the finger came down, too far for a tap
-		from      Touch
-		pressed   = -1 // the tile or button under the finger
-		dragging  bool // the brightness
-		room      Room
-		want      = brightness // automatic: where the brightness is going
-		steppedAt time.Time    // zero: it is there
-		drawing   bool         // on the Touch screen
-		drawn     Touch
-		fromPos   float64
-		speed     float64 // pixels per second
-		lastX     int
-		lastTouch time.Time
-		slideFrom float64
-		slideTo   float64
-		slideAt   time.Time
-		sliding   bool
-		sure      = -1 // the button that waits for a second tap
-		sureAt    time.Time
-		cable     bool // in the dock connector. Only looked at while "Switch off" waits
-		dark      bool // the panel is off
-		waking    bool // the finger that woke it is still down
-		used      = time.Now()
-		leaving   bool // the tablet stops
-		camera    = newCamera()
-		view      CameraView
-		wifi      WifiScreen
-		wifiLater *WifiView // came while a finger was on the list
+		screen     = screenDashboard
+		motion     Motion
+		pics       [][]uint32 // the dashboard's pages
+		system     [][]uint32 // the System screen's
+		span       string
+		pos        float64              // left edge of what is shown, in pixels from the first page's
+		left       [screenCount]float64 // pos of the screens that aren't shown
+		clock      time.Time
+		clockAt    time.Time // when clock was right, by the tablet's own running time
+		good       time.Time // last answer, by clock
+		down       bool
+		moved      bool // since the finger came down, too far for a tap
+		from       Touch
+		pressed    = -1 // the tile or button under the finger
+		dragging   bool // the brightness
+		room       Room
+		want       = brightness // automatic: where the brightness is going
+		steppedAt  time.Time    // zero: it is there
+		drawing    bool         // on the Touch screen
+		drawn      Touch
+		fromPos    float64
+		speed      float64 // pixels per second
+		lastX      int
+		lastTouch  time.Time
+		slideFrom  float64
+		slideTo    float64
+		slideAt    time.Time
+		sliding    bool
+		sure       = -1 // the button that waits for a second tap
+		sureAt     time.Time
+		cable      bool // in the dock connector. Only looked at while "Switch off" waits
+		dark       bool // the panel is off
+		waking     bool // the finger that woke it is still down
+		used       = time.Now()
+		leaving    bool // the tablet stops
+		camera     = newCamera()
+		view       CameraView
+		wifi       WifiScreen
+		wifiLater  *WifiView // came while a finger was on the list
+		remote     *Remote
+		remotePic  *RemotePic // nil: nobody is sending one
+		piano      *Piano     // what is on the Remote screen, nil: no piano
+		remoteSays string     // instead of both
+		reaching   bool       // the finger is on the sender's picture
 	)
 	now := func() time.Time {
 		if clockAt.IsZero() {
@@ -314,6 +329,10 @@ func run(g *Grafana, address string, first, page int) {
 			drawWifiScreen(body, &wifi, pressed)
 		case screen == screenTouch:
 			drawTouch(body, pressed)
+		case screen == screenRemote:
+			if remotePic == nil && piano == nil {
+				drawRemoteWaits(body, cmp.Or(remoteSays, remoteWaiting))
+			} // else it is still in body
 		case screen == screenCamera:
 			drawCamera(body, view, pressed)
 			if view.live {
@@ -436,6 +455,14 @@ func run(g *Grafana, address string, first, page int) {
 			view = CameraView{}
 			view.count, view.free = photosIn(photoDir)
 			camera.start(livePanel())
+		}
+		remote.stop()
+		remote, remotePic, piano, remoteSays, reaching = nil, nil, nil, "", false
+		if s == screenRemote {
+			var err error
+			if remote, err = startRemote(fmt.Sprint(":", remotePort), remoteNews); err != nil {
+				remoteSays = err.Error()
+			}
 		}
 		drawing, sure = false, -1
 		wifi.toList()
@@ -584,8 +611,9 @@ func run(g *Grafana, address string, first, page int) {
 	}
 	sleep := func() { // or wake
 		untouched := time.Since(used)
-		atNight := night.at(now()) && untouched > nightWait
-		off := atNight || idle.over(untouched)
+		watched := screen == screenRemote && (piano != nil || remotePic != nil) // someone plays, without touching it
+		atNight := !watched && night.at(now()) && untouched > nightWait
+		off := atNight || !watched && idle.over(untouched)
 		if off == dark || leaving || off && (down || sliding) {
 			return
 		}
@@ -724,6 +752,37 @@ func run(g *Grafana, address string, first, page int) {
 			if screen == screenSystem {
 				show()
 			}
+		case n := <-remoteNews:
+			if n.from != remote { // left meanwhile
+				break
+			}
+			switch {
+			case n.piano != nil:
+				parts := drawPiano(body, piano, n.piano)
+				for _, r := range parts {
+					body.turnedPart(bodyPic, r)
+				}
+				if piano = n.piano; parts != nil {
+					copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
+				}
+			case n.pic != nil:
+				if n.begin {
+					remotePic = n.pic
+					body.rect(body.Bounds(), background)
+					body.turned(bodyPic)
+				}
+				body.turnedPart(bodyPic, drawRemote(body, n.pic, n.first, n.n))
+				copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
+			default:
+				if remotePic != nil || piano != nil || remoteSays != n.message {
+					if remotePic != nil || piano != nil { // it stayed on for that: from here on the usual time
+						used = time.Now()
+					}
+					remotePic, piano, remoteSays, reaching = nil, nil, n.message, false
+					show()
+				}
+			}
+			remote.shown <- struct{}{}
 		case v := <-wifiNews:
 			wifiLater = &v
 		case t := <-touch:
@@ -760,6 +819,10 @@ func run(g *Grafana, address string, first, page int) {
 						sketch(path)
 					}
 					press(hit([]image.Rectangle{clearButton()}, t.X, inBody)) // clears at once
+				case screenRemote:
+					if reaching = remotePic != nil && image.Pt(t.X, inBody).In(remotePic.place()); reaching {
+						remote.touch(remotePic.at(t))
+					}
 				case screenWifi:
 					press(wifi.at(t.X, inBody))
 				case screenCamera:
@@ -776,6 +839,9 @@ func run(g *Grafana, address string, first, page int) {
 				if drawing {
 					sketch(path)
 				}
+				if reaching {
+					remote.touch(remotePic.at(t))
+				}
 				if swiped(screen) != nil && t.X != lastX {
 					if dt := at.Sub(lastTouch).Seconds(); dt > 0 {
 						speed = .6*speed + .4*float64(lastX-t.X)/dt
@@ -786,7 +852,7 @@ func run(g *Grafana, address string, first, page int) {
 				}
 			}
 			if down && !t.Down {
-				down, drawing = false, false
+				down, drawing, reaching = false, false, false
 				drop()
 				if !moved && from.Y < headH && screen != screenHome {
 					open(screenHome)

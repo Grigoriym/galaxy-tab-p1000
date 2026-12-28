@@ -15,6 +15,7 @@ const (
 	screenSystem
 	screenTouch
 	screenCamera
+	screenRemote
 	screenWifi // from the Settings, no tile
 	screenCount
 )
@@ -32,6 +33,7 @@ var apps = []app{
 	{"System", screenSystem, iconSystem},
 	{"Touch", screenTouch, iconTouch},
 	{"Camera", screenCamera, iconCamera},
+	{"Remote", screenRemote, iconRemote},
 }
 
 // swiped: the titles of a screen's pages, none if it has only one

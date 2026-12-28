@@ -124,13 +124,22 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - It asks Grafana, without login, for the dashboard (`/api/dashboards/uid/desk`) and sends all its queries in one request
   (`/api/ds/query`) every minute. It fills in `${room:json}` itself: Grafana's server doesn't, only its page does.
 - It starts with the dashboard. A tap on the header, or the Home or Back key below the screen: the home screen, with tiles for
-  Dashboard, Settings, System, Touch and Camera. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`; one with
+  Dashboard, Settings, System, Touch, Camera and Remote. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`; one with
   several pages to swipe: `swiped`.
 - System: Live (power, processor, memory, Wi-Fi, the last 5 minutes), About and Log. `monitor.go` reads the values every 2 s all the time and draws
   only while the screen is open (~20% CPU then). `system.go` draws; `dash-pc -png` shows it with made-up values. No network name or addresses
   on it, the user films it. Left out because they mean nothing here: battery percent and temperature. No sensor reports the processor's.
 - Log (`kernel.go`): the kernel's latest messages from `/dev/kmsg`, errors in red. MAC and IP addresses, what follows "ssid" and `user@host` become "…"
   (`private`). Redrawn only when there is a new one. Try it: `echo "<3>text" > /dev/kmsg` on the tablet, 3 is an error.
+- Remote (`remote.go`): something else shows its values or its picture here, over Wi-Fi. It listens (TCP 21930, no password: home network only) while the
+  screen is open, to one sender at a time; what goes over the wire is at the top of `remote.go`. Two kinds:
+  - **The piano** (`piano.go`, read only): the values of `../esp32-piano` as JSON, in a layout of its own, redrawn part by part. The way: piano, USB cable, its
+    bridge on the PC, UDP 21931, `dash/remote/piano.c`, tablet. The byte format is the piano's (`main/ui_wire.h` there, compiled by path, so its checkout
+    must match its firmware and have that file). ~45 ms from the PC to the screen. Knobs are 0-127, as on the piano.
+  - A picture (RGB565, any size to 1024), enlarged; touches go back. For anything that draws on a small screen. `piano.sh --picture` is the example: ~100 ms.
+  - By itself: `dash/remote/service.sh` once on the PC, then the sender starts and stops with the piano's service (`journalctl --user -u piano-tablet`).
+    Without a piano: `dash/remote/piano.sh --demo`.
+  - The screen stays on, at night too, as long as something is shown; without a sender or a piano "Screen off" counts again. When the piano comes back it lights up.
 - Touch (`scratch.go`): draws the finger's path, a dot for each report, and says where it is, in the same pixels as `dash/touch.py`.
 - Camera (`photo.go` the screen, `camera.go` the hardware; needs kernel #38, with an older one it says so): live picture, mirrored like a mirror, and a button.
   A photo is 1280x960, upright for the way the tablet is set, not mirrored, `/root/photos/photo-DATE-TIME.jpg` on the SD card, for root only; refused below

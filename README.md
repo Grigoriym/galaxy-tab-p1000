@@ -37,6 +37,8 @@ It is a hobby project, tested on **one** tablet (GT-P1000, board revision 18), a
   needs when it is switched off and on. Patch 13 corrects the scale of the motion sensors BMA020, BMA023 and BMA150.
 - [`dash/`](dash): the program on the screen, in Go. Draws straight to the framebuffer, no X and no browser. Reads a Grafana
   dashboard's panels; where each panel goes is fixed in `dash/pages.go`, so another dashboard needs its own layout there.
+  Its Remote screen shows what another device sends over Wi-Fi: here the keys, loops and knobs of
+  [a toy piano with an ESP32](https://github.com/Grigoriym/esp32-piano), or any small picture (`dash/remote.go`, `dash/remote/`).
 - [`docs/port/IMPLEMENTATION_PLAN.md`](docs/port/IMPLEMENTATION_PLAN.md): **the reference**: flashing, the way back to stock,
   how everything is used, what is known about the hardware.
 - [`docs/port/CHECKLIST-DONE.md`](docs/port/CHECKLIST-DONE.md): how it got here, step by step, with what went wrong.
