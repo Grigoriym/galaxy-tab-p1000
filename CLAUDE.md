@@ -73,8 +73,8 @@ show (label data, connector) is in the Homebox entry.
   breaking new grounds"). Nobody has done this tablet (see
   `docs/options.md`); its sister phone, the Galaxy S (aries), is in mainline
   and is the starting point. Only the kernel partition gets flashed; **the
-  bootloader is never touched** (that is the brick risk), so stock can
-  be put back from download mode (USB port matters: `docs/port/IMPLEMENTATION_PLAN.md`).
+  bootloader is never touched** (that is the brick risk), so the stock kernel can
+  be put back from download mode (Android's data is gone since 2026-12-28, its start not tried; USB port matters: `docs/port/IMPLEMENTATION_PLAN.md`).
 - **2026-12-28: the system runs from the internal 16 GB (eMMC)**, no SD card in the slot. Android's data there was erased (user: no use for Android 2.2; the previous owner's files not kept).
   The 32 GB card has the same system as of that day and is the rescue disk: put in, the tablet starts from it.
 - **2026-12-26: not sent upstream** (kernel, postmarketOS), don't propose it again; instead this repository is public since that day: `github.com/Grigoriym/galaxy-tab-p1000`. Pushed when a step is done (user, 2026-12-27: otherwise it gets forgotten), after a look through the unpushed commits for the things below.

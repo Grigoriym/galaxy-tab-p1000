@@ -33,7 +33,7 @@ Off (hold Power ~10 s), then Vol Down + Power: the PC sees 04e8:6601. It depends
 
 So Sbl.bin most likely takes a charging port for a wall charger and ignores USB (the detection is measured, that part isn't).
 **Check any other port first**, with Linux running and the cable in it: `ssh -F port/ssh_config tab-wifi 'p1regs i2c 4 25 a 1'`, 04 is good.
-The way back to stock works without Android.
+The way back to stock works without Android. **Since 2026-12-28 Android's /data and internal SD partitions are gone** (eMMC erased): the stock kernel can still be flashed, whether Android then starts was not tried.
 
 Flash ours:
 `~/firmware/heimdall-src/new/build/bin/heimdall flash --KERNEL ~/firmware/p1-linux/out/p1-test.img`
@@ -85,15 +85,15 @@ the PC. Key login only. Copy a file: `ssh -F port/ssh_config tab 'cat > /tmp/x' 
 waits up to 3 s for `tabroot`, then takes `tabinternal`, and starts `/sbin/init` from it; neither: the RAM shell. **The card wins if it is in the slot**, so
 **the way out of a broken Alpine is to put the card in**. Left in, new settings and photos go to the card. The card is a copy of 2026-12-28, nothing updates it.
 - The label is also in each one's own `/etc/fstab`: after copying a system, change it there.
-- `make-alpine.sh` only makes SD cards. It needs the RAM shell or Alpine on the eMMC running (the second not tried).
+- `make-alpine.sh` only makes SD cards. It needs the RAM shell or Alpine on the eMMC running (the second not tried; until 2026-12-28 it would have erased the card and then failed on the missing host key).
 - To the eMMC (done 2026-12-28 from Alpine on the card): `blkdiscard -f /dev/mmcblk0` (4 s; 157 places read back empty), one partition from sector 8192, `mkfs.ext4 -L tabinternal`, tar from a bind mount of `/`.
 - Install a package: `apk add NAME` over Wi-Fi. Without Wi-Fi, through the PC:
   `ssh -F port/ssh_config -R 8080:dl-cdn.alpinelinux.org:80 tab 'http_proxy=http://127.0.0.1:8080 apk add NAME'`.
   Its `/etc/apk/repositories` says http for this; packages are signed.
-- New card: start the tablet without a card, put the new one in, `port/make-alpine.sh --erase-sd`. It erases the card in
+- New card, a fresh system: start the tablet without a card (Alpine on the eMMC comes up), put the new one in, `port/make-alpine.sh --erase-sd`. It erases the card in
   the slot and refuses anything that isn't an SD card. Changes made by hand in Alpine are not in the script.
 - **Move to another card with everything kept** (done 2026-12-28, 1 GB to 32 GB): in Alpine `mount --bind / /run/cardcopy` and tar that to the PC over SSH; swap the
-  cards with the tablet off; from the RAM shell partition as in `alpine-install.sh`, format with `mke2fs` and its libraries out of the archive (chroot; needs `libgcc_s` too),
+  cards with the tablet off; from the RAM shell (now that the eMMC has a system, Alpine comes up instead and has `mkfs.ext4` itself) partition as in `alpine-install.sh`, format with `mke2fs` and its libraries out of the archive (chroot; needs `libgcc_s` too),
   label `tabroot`, unpack with `--numeric-owner`. All files compared by checksum. The archive is in `~/firmware/p1-linux/card-backup/` (has the Wi-Fi password and SSH keys: never in git).
 - Alpine has its own copies of `p1kexec` and `p1regs` in `/bin`, made at install time: `--put` newer ones there.
 - To test a start without the card while it is in: `tune2fs -L hidden /dev/mmcblk2p1`, kexec, then `tabroot` again. For the RAM shell hide `tabinternal` too and set it back

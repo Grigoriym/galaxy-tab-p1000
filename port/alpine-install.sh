@@ -6,6 +6,10 @@ for b in /sys/block/mmcblk*; do
 done
 [ -n "$D" ] || { echo "no SD card"; exit 1; }
 ! grep -q "^${D}" /proc/mounts || { echo "$D is in use"; exit 1; }
+# The SSH host key: in the initramfs, or in Alpine when that runs from the internal storage. Checked before erasing
+K=/etc/host_ed25519
+[ -f "$K" ] || K=/etc/dropbear/dropbear_ed25519_host_key
+[ -f "$K" ] && [ -f /root/.ssh/authorized_keys ] || { echo "no SSH keys to copy"; exit 1; }
 echo "SD card: $D, $(($(cat "/sys/block/${D##*/}/size") / 2048)) MB"
 export http_proxy=http://127.0.0.1:8080
 R=/tmp/alpine M=/tmp/card
@@ -62,7 +66,7 @@ F
 # Key login only, same host key as in the initramfs
 echo 'DROPBEAR_OPTS="-s"' > "$M/etc/conf.d/dropbear"
 mkdir -p "$M/etc/dropbear" "$M/root/.ssh"
-cp /etc/host_ed25519 "$M/etc/dropbear/dropbear_ed25519_host_key"
+cp "$K" "$M/etc/dropbear/dropbear_ed25519_host_key"
 cp /root/.ssh/authorized_keys "$M/root/.ssh/"
 chmod 700 "$M/root/.ssh"; chmod 600 "$M/root/.ssh/authorized_keys" "$M/etc/dropbear/dropbear_ed25519_host_key"
 cp /bin/p1kexec /bin/p1regs "$M/bin/"

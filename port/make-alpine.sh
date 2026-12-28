@@ -1,6 +1,6 @@
 #!/bin/bash
 # Puts Alpine on the SD card IN THE TABLET. Erases that card, nothing else: it refuses anything but an SD card.
-# Needs our kernel running from the initramfs (not Alpine from the same card), and SSH.
+# Needs our kernel, not running from that card (the initramfs, or Alpine on the internal storage), and SSH.
 # port/make-alpine.sh --erase-sd
 set -euo pipefail
 P=$(cd "$(dirname "$0")" && pwd)
