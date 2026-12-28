@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"slices"
 	"testing"
 	"time"
 )
@@ -121,6 +122,11 @@ func TestPianoParts(t *testing.T) {
 	eachTurn(t, func(t *testing.T) {
 		for i, part := range pianoParts() {
 			for _, other := range pianoParts()[:i] {
+				for j, small := range part.on {
+					if !small.r.In(part.r) || j > 0 && small.r.Overlaps(part.on[j-1].r) {
+						t.Error(i, j, small.r)
+					}
+				}
 				if !part.r.In(image.Rect(0, 0, W, bodyH)) || part.r.Overlaps(other.r) {
 					t.Error(part.r, other.r)
 				}
@@ -141,14 +147,14 @@ func TestPianoParts(t *testing.T) {
 			old := string(parts.Pix)
 			changed := drawPiano(parts, before, after)
 			drawPiano(whole, nil, after)
-			if len(changed) != 1 || string(parts.Pix) != string(whole.Pix) || string(parts.Pix) == old {
+			if len(changed) == 0 || len(changed) > 2 || string(parts.Pix) != string(whole.Pix) || string(parts.Pix) == old {
 				t.Error(i, changed)
 				continue
 			}
 			was := &image.RGBA{Pix: []byte(old), Stride: parts.Stride, Rect: parts.Rect}
 			for y := range bodyH {
 				for x := range W {
-					if !image.Pt(x, y).In(changed[0]) && was.RGBAAt(x, y) != parts.RGBAAt(x, y) {
+					if !slices.ContainsFunc(changed, image.Pt(x, y).In) && was.RGBAAt(x, y) != parts.RGBAAt(x, y) {
 						t.Fatal(i, "outside its part", x, y)
 					}
 				}
@@ -250,4 +256,51 @@ func TestRemoteTry(t *testing.T) {
 		r.touch(Touch{false, at.X, at.Y})
 		run(200 * time.Millisecond)
 	}
+}
+
+// Copying the changed parts to the screen gives the same as copying all of it
+func TestCopyPart(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		const stride = panelW + 8
+		p, pic := NewPainter(W, bodyH), make([]uint32, W*bodyH)
+		parts, whole := make([]uint32, stride*panelH), make([]uint32, stride*panelH)
+		before, after := examplePiano(), examplePiano()
+		after.Step, after.Flash, after.Keys, after.Loop = 3, 2, 1<<30, "Empty"
+		for i, s := range []*Piano{before, after} {
+			for _, r := range drawPiano(p, map[int]*Piano{1: before}[i], s) {
+				p.turnedPart(pic, r)
+				copyPart(parts, stride, pic, r)
+			}
+			copyStrip(whole, stride, [][]uint32{pic}, 0)
+			if !slices.Equal(parts, whole) {
+				t.Error(i, "different")
+			}
+		}
+	})
+}
+
+func BenchmarkPianoStep(b *testing.B) {
+	setTurn(0)
+	p, out, fb := NewPainter(W, bodyH), make([]uint32, W*bodyH), make([]uint32, panelW*panelH)
+	s := [2]*Piano{examplePiano(), examplePiano()}
+	drawPiano(p, nil, s[0])
+	whole := func(b *testing.B, change func(s *Piano)) {
+		*s[1] = *s[0]
+		change(s[1])
+		for i := 0; b.Loop(); i++ {
+			for _, r := range drawPiano(p, s[i%2], s[1-i%2]) {
+				p.turnedPart(out, r)
+				copyPart(fb, panelW, out, r)
+			}
+		}
+	}
+	b.Run("grid", func(b *testing.B) { whole(b, func(s *Piano) { s.Step++ }) })
+	b.Run("spectrum", func(b *testing.B) { whole(b, func(s *Piano) { s.Spectrum[3]++ }) })
+	b.Run("keys", func(b *testing.B) { whole(b, func(s *Piano) { s.Keys = 1 }) })
+	b.Run("top", func(b *testing.B) { whole(b, func(s *Piano) { s.Flash = 2 }) })
+	b.Run("copy", func(b *testing.B) {
+		for b.Loop() {
+			copyStrip(fb, panelW, [][]uint32{out}, 0)
+		}
+	})
 }

@@ -758,13 +758,11 @@ func run(g *Grafana, address string, first, page int) {
 			}
 			switch {
 			case n.piano != nil:
-				parts := drawPiano(body, piano, n.piano)
-				for _, r := range parts {
+				for _, r := range drawPiano(body, piano, n.piano) {
 					body.turnedPart(bodyPic, r)
+					copyPart(fb, stride, bodyPic, r)
 				}
-				if piano = n.piano; parts != nil {
-					copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
-				}
+				piano = n.piano
 			case n.pic != nil:
 				if n.begin {
 					remotePic = n.pic

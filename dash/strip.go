@@ -131,3 +131,25 @@ func copyStrip(fb []uint32, stride int, pics [][]uint32, pos int) {
 		}
 	}
 }
+
+// copyPart copies only a part of a page (Painter.turnedPart) to the screen, given as the eye sees it
+func copyPart(fb []uint32, stride int, pic []uint32, part image.Rectangle) {
+	r, long, at := part, W, 0 // the part in the page's memory, and the length of a row there
+	switch turn {
+	case 0:
+		r = image.Rect(W-part.Max.X, bodyH-part.Max.Y, W-part.Min.X, bodyH-part.Min.Y)
+	case 90:
+		r, long = image.Rect(part.Min.Y, W-part.Max.X, part.Max.Y, W-part.Min.X), bodyH
+	case 270:
+		r, long = image.Rect(bodyH-part.Max.Y, part.Min.X, bodyH-part.Min.Y, part.Max.X), bodyH
+	}
+	if headFirst() {
+		at = headH
+		if alongMemory {
+			at *= stride
+		}
+	}
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		copy(fb[at+y*stride+r.Min.X:at+y*stride+r.Max.X], pic[y*long+r.Min.X:])
+	}
+}

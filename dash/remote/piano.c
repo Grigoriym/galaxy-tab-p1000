@@ -10,7 +10,9 @@
 // and name the chord), and the chicks' boxes at the bottom switch.
 #include <arpa/inet.h>
 #include <errno.h>
+#include <ifaddrs.h>
 #include <math.h>
+#include <net/if.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -80,7 +82,8 @@ static void make_up(double ms)
     s_ui.grid.step = step % 16;
     s_ui.dbg = (ui_debug_t){.load = {20 + step / 7 % 5, 35 + step / 7 % 9}, .heap_kb = 210, .heap_min_kb = 190,
                             .uptime_s = (int)(ms / 1000), .scan_gap_ms = 2, .scan_work_us = 310, .scan_work_max_us = 700};
-    for (int i = 0; i < UI_CHECK_POTS; i++) s_ui.check.pot[i] = (int)(63.5 + 63 * sin(ms / 2000 + i));
+    for (int i = 0; i < UI_CHECK_POTS; i++) // one of them is turned
+        s_ui.check.pot[i] = i == 2 ? (int)(63.5 + 63 * sin(ms / 2000)) : 10 + 12 * i;
     for (int i = 0; i < UI_SCOPE_N; i++) {
         double v = 34 - i * .7 + 16 * sin(ms / 130 + i * .9) + 10 * sin(ms / 310 - i * .4);
         s_ui.scope[i] = (uint8_t)fmax(0, fmin(63, v));
@@ -275,6 +278,29 @@ static int send_values(int fd)
     return send_all(fd, s_line, s_len) ? (int)s_len : -1;
 }
 
+static char **s_hosts; // the tablet's addresses, the best first
+static int s_host_count;
+
+// The first address on a network this PC is in right now (the USB cable's is there only while it is plugged in), else the last
+static const char *best_host(void)
+{
+    struct ifaddrs *all, *i;
+    const char *best = NULL;
+    if (getifaddrs(&all) != 0) return s_hosts[s_host_count - 1];
+    for (int k = 0; k < s_host_count && !best; k++) {
+        struct in_addr host;
+        if (inet_pton(AF_INET, s_hosts[k], &host) != 1) continue;
+        for (i = all; i && !best; i = i->ifa_next) {
+            if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !i->ifa_netmask || !(i->ifa_flags & IFF_RUNNING)) continue;
+            in_addr_t mask = ((struct sockaddr_in *)i->ifa_netmask)->sin_addr.s_addr;
+            in_addr_t own = ((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr;
+            if (((own ^ host.s_addr) & mask) == 0) best = s_hosts[k];
+        }
+    }
+    freeifaddrs(all);
+    return best ? best : s_hosts[s_host_count - 1];
+}
+
 static int reach(const char *host)
 {
     struct addrinfo want = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM}, *a;
@@ -291,14 +317,14 @@ static int reach(const char *host)
     return -1;
 }
 
-static void show(int fd)
+static void show(int fd, const char *host)
 {
     const uint16_t size[2] = {CANVAS_W, CANVAS_H};
     if (s_picture ? !send_all(fd, "P1SCREEN", 8) || !send_all(fd, size, sizeof(size)) : !send_all(fd, "P1VALUES", 8)) return;
     uint16_t number = 0, answer[4];
     size_t have = 0;
     bool waiting = false, changed = true;
-    double sent_at = 0, next = now_ms(), report = next + 5000, sum = 0, worst = 0;
+    double looked = now_ms(), sent_at = 0, next = now_ms(), report = next + 5000, sum = 0, worst = 0;
     long bytes = 0;
     int frames = 0;
     while (true) {
@@ -320,6 +346,10 @@ static void show(int fd)
             next = fmax(next, now - FRAME_MS) + FRAME_MS;
         }
         if (waiting && now - sent_at > LOST_MS) return;
+        if (now - looked > 1000) {
+            looked = now;
+            if (best_host() != host) return; // the cable was plugged in or pulled out
+        }
         if (now >= report) {
             if (frames && isatty(1)) // not into the service's log
                 printf("%.0f pictures/s, %.0f KB/s, on the screen after %.0f ms, at most %.0f\n", frames / 5.0, bytes / 5000.0,
@@ -370,23 +400,26 @@ int main(int argc, char **argv)
             break;
         }
     }
-    if (i != argc - 1) {
-        fprintf(stderr, "piano [--demo] [--picture] HOST\n");
+    if (i >= argc) {
+        fprintf(stderr, "piano [--demo] [--picture] HOST...\n");
         return 2;
     }
+    s_hosts = argv + i;
+    s_host_count = argc - i;
     ui_wire_rx_init(&s_rx);
     if (!demo && (s_piano = open_piano()) < 0) return 1;
     puts("Open Remote on the tablet. Ctrl-C ends this.");
     fflush(stdout);
     while (true) {
-        int fd = reach(argv[argc - 1]);
+        const char *host = best_host();
+        int fd = reach(host);
         if (fd >= 0) {
-            puts("connected");
+            printf("connected to %s\n", host);
             fflush(stdout);
-            show(fd);
+            show(fd, host);
             close(fd);
             s_down = false, s_finger_key = -1;
-            puts("the tablet closed it");
+            puts("not connected any more");
             fflush(stdout);
         }
         sleep(1);

@@ -131,11 +131,14 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
   on it, the user films it. Left out because they mean nothing here: battery percent and temperature. No sensor reports the processor's.
 - Log (`kernel.go`): the kernel's latest messages from `/dev/kmsg`, errors in red. MAC and IP addresses, what follows "ssid" and `user@host` become "…"
   (`private`). Redrawn only when there is a new one. Try it: `echo "<3>text" > /dev/kmsg` on the tablet, 3 is an error.
-- Remote (`remote.go`): something else shows its values or its picture here, over Wi-Fi. It listens (TCP 21930, no password: home network only) while the
+- Remote (`remote.go`): something else shows its values or its picture here, over Wi-Fi or the USB cable. It listens (TCP 21930, no password: home network only) while the
   screen is open, to one sender at a time; what goes over the wire is at the top of `remote.go`. Two kinds:
   - **The piano** (`piano.go`, read only): the values of `../esp32-piano` as JSON, in a layout of its own, redrawn part by part. The way: piano, USB cable, its
     bridge on the PC, UDP 21931, `dash/remote/piano.c`, tablet. The byte format is the piano's (`main/ui_wire.h` there, compiled by path, so its checkout
-    must match its firmware and have that file). ~45 ms from the PC to the screen. Knobs are 0-127, as on the piano.
+    must match its firmware and have that file). The cable is used while it is plugged in, else Wi-Fi, and
+    it changes over by itself. From the PC to the screen: ~16 ms by cable, ~28 over Wi-Fi, where pauses of 100-300 ms remain (ping shows them too;
+    Wi-Fi power saving on or off made no difference). What moves with the beat is a small part of its own (`on` in `pianoParts`): drawing the
+    whole grid and copying the whole screen took 30 ms a step. Knobs are 0-127, as on the piano.
   - A picture (RGB565, any size to 1024), enlarged; touches go back. For anything that draws on a small screen. `piano.sh --picture` is the example: ~100 ms.
   - By itself: `dash/remote/service.sh` once on the PC, then the sender starts and stops with the piano's service (`journalctl --user -u piano-tablet`).
     Without a piano: `dash/remote/piano.sh --demo`.

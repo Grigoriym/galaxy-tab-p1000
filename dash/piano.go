@@ -50,36 +50,35 @@ type pianoPart struct {
 	r    image.Rectangle
 	draw func(p *Painter, r image.Rectangle, s *Piano)
 	of   func(s *Piano) any // what it shows: drawn again when that changes
+	on   []pianoPart        // small parts on this one that change often
 }
 
 func pianoParts() []pianoPart {
 	type top struct {
-		chord, sound, beat         string
-		bpm, flash, volume, octave int
+		chord, sound, beat  string
+		bpm, volume, octave int
 	}
 	type loop struct {
 		text      string
 		recording bool
 		layers    [4]PianoLayer
 	}
-	type grid struct {
-		hits, loud [10]uint32
-		step       int
-	}
-	type knobs struct {
-		values [10]int
-		radio  bool
-	}
 	type spectrum struct {
 		values [32]int
 		live   bool
 	}
 	parts := []pianoPart{
-		{draw: drawPianoTop, of: func(s *Piano) any { return top{s.Chord, s.Sound, s.Beat, s.BPM, s.Flash, s.Volume, s.Octave} }},
+		{draw: drawPianoTop, of: func(s *Piano) any { return top{s.Chord, s.Sound, s.Beat, s.BPM, s.Volume, s.Octave} }},
 		{draw: drawPianoKeys, of: func(s *Piano) any { return [2]uint32{s.Keys, s.Held} }},
 		{draw: drawPianoLoop, of: func(s *Piano) any { return loop{s.Loop, s.Recording, s.Layers} }},
-		{draw: drawPianoGrid, of: func(s *Piano) any { return grid{s.Hits, s.Loud, s.Step} }},
-		{draw: drawPianoKnobs, of: func(s *Piano) any { return knobs{s.Knobs, s.Radio} }},
+		{draw: drawPianoGrid, of: func(s *Piano) any {
+			var used [10]bool
+			for d, h := range s.Hits {
+				used[d] = h != 0
+			}
+			return used
+		}},
+		{draw: drawPianoKnobs, of: func(s *Piano) any { return nil }},
 		{draw: drawPianoSpectrum, of: func(s *Piano) any { return spectrum{s.Spectrum, s.Live} }},
 		{draw: drawPianoEffects, of: func(s *Piano) any { return s.Effects }},
 	}
@@ -95,22 +94,35 @@ func pianoParts() []pianoPart {
 	for i := range parts {
 		parts[i].r = places[i]
 	}
+	parts[0].on = []pianoPart{{pianoFlashPlace(places[0]), drawPianoFlash, func(s *Piano) any { return s.Flash }, nil}}
+	for i := range 16 {
+		parts[3].on = append(parts[3].on, pianoStep(places[3], i))
+	}
+	for i := range pianoKnobs {
+		parts[4].on = append(parts[4].on, pianoKnob(places[4], i))
+	}
 	return parts
 }
 
 // drawPiano draws what differs from before, or all if that is nil. Returns the places it changed.
-func drawPiano(p *Painter, before, s *Piano) (changed []image.Rectangle) {
+func drawPiano(p *Painter, before, s *Piano) []image.Rectangle {
 	if before == nil {
 		p.rect(p.Bounds(), background)
-		changed = append(changed, p.Bounds())
+		drawPianoParts(p, pianoParts(), background, nil, s)
+		return []image.Rectangle{p.Bounds()}
 	}
-	for _, part := range pianoParts() {
-		if before == nil {
+	return drawPianoParts(p, pianoParts(), background, before, s)
+}
+
+func drawPianoParts(p *Painter, parts []pianoPart, under color.RGBA, before, s *Piano) (changed []image.Rectangle) {
+	for _, part := range parts {
+		if before == nil || part.of(before) != part.of(s) {
+			p.rect(part.r, under) // else the round corners add up
 			part.draw(p, part.r, s)
-		} else if part.of(before) != part.of(s) {
-			p.rect(part.r, background) // else the round corners add up
-			part.draw(p, part.r, s)
+			drawPianoParts(p, part.on, card, nil, s)
 			changed = append(changed, part.r)
+		} else {
+			changed = append(changed, drawPianoParts(p, part.on, card, before, s)...)
 		}
 	}
 	return
@@ -156,13 +168,6 @@ func drawPianoTop(p *Painter, r image.Rectangle, s *Piano) {
 			value = fmt.Sprint(s.BPM, " bpm")
 		}
 		field(x, y, "Tempo", value, bright)
-		c := gridColor
-		if s.Flash == 2 {
-			c = named["red"]
-		} else if s.Flash == 1 {
-			c = pianoLit
-		}
-		p.circle(float64(x+72), float64(y-5), 7, c)
 	}
 	if W < H {
 		field(x+200, y+28, "Sound", s.Sound, bright)
@@ -177,6 +182,25 @@ func drawPianoTop(p *Painter, r image.Rectangle, s *Piano) {
 	tempo(x+640, y+34)
 	field(x+790, y+34, "Volume", volume, bright)
 	field(x+900, y+34, "Octave", octave, bright)
+}
+
+// pianoFlashPlace: the metronome's dot, right of "Tempo" in drawPianoTop
+func pianoFlashPlace(top image.Rectangle) image.Rectangle {
+	x, y := top.Min.X+16+640, top.Min.Y+34
+	if W < H {
+		x, y = top.Min.X+16+200, top.Min.Y+88
+	}
+	return image.Rect(x+63, y-14, x+82, y+5)
+}
+
+func drawPianoFlash(p *Painter, r image.Rectangle, s *Piano) {
+	c := gridColor
+	if s.Flash == 2 {
+		c = named["red"]
+	} else if s.Flash == 1 {
+		c = pianoLit
+	}
+	p.circle(float64(r.Min.X+9), float64(r.Min.Y+9), 7, c)
 }
 
 func pianoBlack(key int) bool {
@@ -254,63 +278,88 @@ func drawPianoLoop(p *Painter, r image.Rectangle, s *Piano) {
 	}
 }
 
+// drawPianoGrid: the card and the names, pianoStep the rest
 func drawPianoGrid(p *Painter, r image.Rectangle, s *Piano) {
 	p.box(r, 6, card)
-	left, top := r.Min.X+90, r.Min.Y+12
-	w, h := (r.Max.X-10-left)/16, (r.Dy()-20)/10
 	for d, name := range pianoDrums {
-		y := top + d*h
 		c := dim
 		if s.Hits[d] != 0 {
 			c = bright
 		}
-		p.text(r.Min.X+14, y+h-5, -1, 16, c, name)
-		for i := range 16 {
-			c := color.RGBA{38, 41, 50, 255}
-			switch on := s.Hits[d]>>i&1 != 0; {
-			case on && i == s.Step:
-				c = bright
-			case on && s.Loud[d]>>i&1 != 0:
-				c = pianoLit
-			case on:
-				c = color.RGBA{160, 128, 24, 255}
-			case i == s.Step:
-				c = color.RGBA{92, 97, 114, 255}
-			case i%4 == 0:
-				c = color.RGBA{56, 60, 73, 255}
-			}
-			p.rect(image.Rect(left+i*w, y, left+(i+1)*w-3, y+h-3), c)
-		}
+		p.text(r.Min.X+14, r.Min.Y+12+(d+1)*pianoRow(r)-5, -1, 16, c, name)
 	}
 }
 
-func drawPianoKnobs(p *Painter, r image.Rectangle, s *Piano) {
-	p.box(r, 6, card)
-	const radius = 19.
-	arc := func(cx, cy float64, to float64, c color.RGBA) {
-		b := image.Rect(int(cx)-24, int(cy)-24, int(cx)+24, int(cy)+24)
-		var pts []Pt
-		n := 1 + int(math.Ceil(to*18))
-		for i := range n + 1 {
-			sin, cos := math.Sincos((135 + 270*to*float64(i)/float64(n)) * math.Pi / 180)
-			pts = append(pts, Pt{24 + radius*cos, 24 + radius*sin})
-		}
-		p.line(b, pts, 5, c)
+func pianoRow(grid image.Rectangle) int { return (grid.Dy() - 20) / 10 }
+
+// pianoStep is one column of the grid
+func pianoStep(grid image.Rectangle, i int) pianoPart {
+	left, top, h := grid.Min.X+90, grid.Min.Y+12, pianoRow(grid)
+	w := (grid.Max.X - 10 - left) / 16
+	type step struct {
+		hits, loud uint32 // a bit for each drum
+		now        bool
 	}
-	for i, value := range s.Knobs {
-		name := pianoKnobs[i]
+	of := func(s *Piano) step {
+		n := step{now: s.Step == i}
+		for d := range 10 {
+			n.hits |= s.Hits[d] >> i & 1 << d
+			n.loud |= s.Loud[d] >> i & 1 << d
+		}
+		return n
+	}
+	return pianoPart{r: image.Rect(left+i*w, top, left+(i+1)*w-3, top+10*h-3), of: func(s *Piano) any { return of(s) },
+		draw: func(p *Painter, r image.Rectangle, s *Piano) {
+			n := of(s)
+			for d := range 10 {
+				c := color.RGBA{38, 41, 50, 255}
+				switch on := n.hits>>d&1 != 0; {
+				case on && n.now:
+					c = bright
+				case on && n.loud>>d&1 != 0:
+					c = pianoLit
+				case on:
+					c = color.RGBA{160, 128, 24, 255}
+				case n.now:
+					c = color.RGBA{92, 97, 114, 255}
+				case i%4 == 0:
+					c = color.RGBA{56, 60, 73, 255}
+				}
+				p.rect(image.Rect(r.Min.X, r.Min.Y+d*h, r.Max.X, r.Min.Y+(d+1)*h-3), c)
+			}
+		}}
+}
+
+// drawPianoKnobs: the card, pianoKnob the rest
+func drawPianoKnobs(p *Painter, r image.Rectangle, s *Piano) { p.box(r, 6, card) }
+
+func pianoKnob(all image.Rectangle, i int) pianoPart {
+	const radius, half = 19., 24
+	w := all.Dx() / 5
+	x, y := all.Min.X+w*(i%5), all.Min.Y+4+i/5*(all.Dy()/2-1)
+	r := image.Rect(x+4, y, x+w-4, y+66)
+	of := func(s *Piano) any { return [2]any{s.Knobs[i], i == 9 && s.Radio} }
+	return pianoPart{r: r, of: of, draw: func(p *Painter, r image.Rectangle, s *Piano) {
+		value, name, cx := s.Knobs[i], pianoKnobs[i], (r.Min.X+r.Max.X)/2
 		if i == 9 && s.Radio {
 			name = "Tempo"
 		}
-		w := r.Dx() / 5
-		cx, y := r.Min.X+w*(i%5)+w/2, r.Min.Y+4+i/5*(r.Dy()/2-1)
-		arc(float64(cx), float64(y+25), 1, gridColor)
-		if value > 0 {
-			arc(float64(cx), float64(y+25), float64(value)/127, named["blue"])
+		arc := func(to float64, c color.RGBA) {
+			var pts []Pt
+			n := 1 + int(math.Ceil(to*18))
+			for i := range n + 1 {
+				sin, cos := math.Sincos((135 + 270*to*float64(i)/float64(n)) * math.Pi / 180)
+				pts = append(pts, Pt{half + radius*cos, half + radius*sin})
+			}
+			p.line(image.Rect(cx-half, r.Min.Y+25-half, cx+half, r.Min.Y+25+half), pts, 5, c)
 		}
-		p.text(cx, y+31, 0, 16, bright, fmt.Sprint(value))
-		p.text(cx, y+61, 0, 15, dim, name)
-	}
+		arc(1, gridColor)
+		if value > 0 {
+			arc(float64(value)/127, named["blue"])
+		}
+		p.text(cx, r.Min.Y+31, 0, 16, bright, fmt.Sprint(value))
+		p.text(cx, r.Min.Y+61, 0, 15, dim, name)
+	}}
 }
 
 func drawPianoSpectrum(p *Painter, r image.Rectangle, s *Piano) {
