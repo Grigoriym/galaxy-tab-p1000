@@ -207,6 +207,8 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - How long drawing takes on the tablet itself: `GOARCH=arm GOARM=7 go test -c` in the container of `dash/build.sh`, copy the file to the tablet's `/tmp`, run it with
   `-test.run xxx -test.bench .`. The PC's times say nothing: ~2 ms there was ~30 here.
 - `dash/remote/piano.sh --demo` takes the Remote screen away from the real piano: `systemctl --user stop piano-tablet` first, `start` after, and ask if someone is playing.
+  Someone's own taps mix with `touch.py`'s steps: a wrong page in a picture may be theirs, repeat before looking for a bug (2026-12-30).
+- "not connected any more" in the sender's log and "use of closed network connection" in `/tmp/dash.log` are normal: Remote was closed. A real loss is counted on Remote's Debug page ("Lost").
 - Grafana's own page for comparison, on the dev PC: headless Firefox over Marionette works, headless Brave never finishes on it.
 
 **Grafana in a browser** (step 15, not in use since step 20, its packages are still on the card): `port/make-kiosk.sh [URL]` and a
