@@ -17,7 +17,6 @@ const (
 	screenCamera
 	screenRemote
 	screenWifi // from the Settings, no tile
-	screenPianoDebug
 	screenCount
 )
 
@@ -35,7 +34,6 @@ var apps = []app{
 	{"Touch", screenTouch, iconTouch},
 	{"Camera", screenCamera, iconCamera},
 	{"Remote", screenRemote, iconRemote},
-	{"Piano debug", screenPianoDebug, iconPianoDebug},
 }
 
 // swiped: the titles of a screen's pages, none if it has only one
@@ -47,20 +45,21 @@ func swiped(screen int) (titles []string) {
 		}
 	case screenSystem:
 		return systemPages
+	case screenRemote:
+		return remotePages
 	}
 	return
 }
 
 func homeTiles() (out []image.Rectangle) {
-	columns, gap := 4, 24 // also in dash/touch.py
+	columns, gap := 3, 24
 	if W < H {
 		columns = 2
 	}
-	w, rows := (W-gap*(columns+1))/columns, (len(apps)+columns-1)/columns
-	h := min(230, (bodyH-gap*(rows+1))/rows)
+	w := (W - gap*(columns+1)) / columns
 	for i := range apps {
-		x, y := gap+i%columns*(w+gap), gap+i/columns*(h+gap)
-		out = append(out, image.Rect(x, y, x+w, y+h))
+		x, y := gap+i%columns*(w+gap), gap+i/columns*(230+gap)
+		out = append(out, image.Rect(x, y, x+w, y+230))
 	}
 	return
 }

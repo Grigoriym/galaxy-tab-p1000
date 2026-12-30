@@ -13,8 +13,11 @@ import (
 	"time"
 )
 
-// The Piano debug screen: how the piano itself is doing, whether its controls answer, and how its values get here. It listens
-// like the Remote screen, only one of the two is open. No addresses on it: the screen gets filmed.
+// The Remote screen's second page: how the piano itself is doing, whether its controls answer, and how its values get here.
+// No addresses on it: the screen gets filmed.
+var remotePages = []string{"Remote", "Debug"}
+
+const remoteDebug = 1
 
 // PianoDebug: the piano's own Debug and Check screens (../esp32-piano, main/ui.h)
 type PianoDebug struct {
@@ -45,14 +48,13 @@ type linkSecond struct {
 
 func newSecond() linkSecond { return linkSecond{gap: math.NaN(), trip: math.NaN(), draw: math.NaN()} }
 
-// PianoLink: the connection, as the main loop sees it. Kept when the screen changes, so that this one shows how Remote did
+// PianoLink: the connection, as the main loop sees it. Its history stays when the screen is closed
 type PianoLink struct {
 	way     string
 	since   time.Time // zero: not connected
 	last    time.Time // values came
 	lost    int
 	why     string // the last time
-	picture bool   // it sends one instead of values
 	piano   PianoWay
 	now     linkSecond
 	history []linkSecond // the newest last
@@ -70,7 +72,7 @@ func worst(a, b float64) float64 {
 func milliseconds(d time.Duration) float64 { return float64(d) / 1e6 }
 
 func (l *PianoLink) closed() {
-	l.since, l.last, l.picture, l.piano = time.Time{}, time.Time{}, false, PianoWay{}
+	l.since, l.last, l.piano = time.Time{}, time.Time{}, PianoWay{}
 }
 
 func (l *PianoLink) heard(n RemoteNews, at time.Time) {
@@ -86,7 +88,7 @@ func (l *PianoLink) heard(n RemoteNews, at time.Time) {
 	if !l.last.IsZero() {
 		l.now.gap = worst(l.now.gap, milliseconds(at.Sub(l.last)))
 	}
-	l.way, l.last, l.picture, l.piano = n.way, at, n.pic != nil, n.sent
+	l.way, l.last, l.piano = n.way, at, n.sent
 	l.now.lines++
 	l.now.bytes += n.bytes
 	if n.sent.Trip > 0 {
@@ -242,8 +244,6 @@ func drawDebugLink(p *Painter, r image.Rectangle, l *PianoLink, s *Piano, messag
 	state := debugRow{"Now", "Playing here", named["green"]}
 	from := debugRow{"From the piano to the PC", fmt.Sprint(l.piano.Packets, " packets"), bright}
 	switch {
-	case l.picture:
-		state = debugRow{"Now", "A picture, no values", pianoLit}
 	case s == nil:
 		state = debugRow{"Now", "The PC is here, the piano isn't", pianoLit}
 		if l.piano.Silent >= 0 {
@@ -348,20 +348,11 @@ func drawDebugGraphs(p *Painter, r image.Rectangle, l *PianoLink) {
 	}{
 		{"Updates a second", func(s linkSecond) float64 { return float64(s.lines) }, 10, named["green"]},
 		{"PC to screen and back, longest, ms", func(s linkSecond) float64 { return s.trip }, 50, named["orange"]},
-		{"Drawing on Remote, longest, ms", func(s linkSecond) float64 { return s.draw }, 20, named["blue"]},
+		{"Drawing the piano, longest, ms", func(s linkSecond) float64 { return s.draw }, 20, named["blue"]},
 	} {
 		v := l.values(g.of)
 		chart(p, image.Rect(in.Min.X, in.Min.Y+i*h, in.Max.X, in.Min.Y+(i+1)*h-10), g.name, v, 0, top(v, g.least), g.c)
 	}
-}
-
-func iconPianoDebug(p *Painter, r image.Rectangle) { // three keys and a pulse
-	for i := range 3 {
-		p.box(image.Rect(r.Min.X+8+i*29, r.Min.Y+6, r.Min.X+34+i*29, r.Max.Y-6), 5, dim)
-	}
-	pts := []Pt{{0, 56}, {28, 56}, {40, 26}, {56, 82}, {68, 56}, {100, 56}}
-	p.line(r, pts, 14, card)
-	p.line(r, pts, 6, named["green"])
 }
 
 // exampleLink: made up, for pictures and tests

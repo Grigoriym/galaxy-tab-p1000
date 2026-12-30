@@ -131,7 +131,7 @@ func pictures(g *Grafana, dir string) error {
 		return err
 	}
 	drawPianoDebug(body, exampleLink(d.Now), examplePiano(), "", d.Now)
-	if err := save("piano-debug", Header{Now: d.Now, Screen: screenPianoDebug}); err != nil {
+	if err := save("piano-debug", Header{Now: d.Now, Screen: screenRemote, Page: remoteDebug}); err != nil {
 		return err
 	}
 	for i, title := range systemPages {
@@ -315,6 +315,10 @@ func run(g *Grafana, address string, first, page int) {
 		remoteSays string     // instead of both
 		reaching   bool       // the finger is on the sender's picture
 		link       = newLink()
+		pianoDrawn *Piano // in body
+		debugBody  = NewPainter(W, bodyH)
+		debugPic   = make([]uint32, W*bodyH)
+		remotePics = [][]uint32{bodyPic, debugPic}
 	)
 	now := func() time.Time {
 		if clockAt.IsZero() {
@@ -335,11 +339,8 @@ func run(g *Grafana, address string, first, page int) {
 		case screen == screenTouch:
 			drawTouch(body, pressed)
 		case screen == screenRemote:
-			if remotePic == nil && piano == nil {
-				drawRemoteWaits(body, cmp.Or(remoteSays, remoteWaiting))
-			} // else it is still in body
-		case screen == screenPianoDebug:
-			drawPianoDebug(body, link, piano, remoteSays, time.Now())
+			copyStrip(fb, stride, remotePics, int(math.Round(pos)))
+			return
 		case screen == screenCamera:
 			drawCamera(body, view, pressed)
 			if view.live {
@@ -358,6 +359,38 @@ func run(g *Grafana, address string, first, page int) {
 		}
 		body.turned(bodyPic)
 		copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
+	}
+	remotePage := func() int { return int(math.Round(pos / float64(W))) }
+	still := func() bool { return !sliding && pos == float64(remotePage()*W) }
+	canSwipe := func() bool { return swiped(screen) != nil && !(screen == screenRemote && remotePic != nil) }
+	// paintRemote brings a page of the Remote screen up to date, not yet on the screen. Returns the places it changed.
+	paintRemote := func(page int) []image.Rectangle {
+		switch {
+		case page == remoteDebug:
+			drawPianoDebug(debugBody, link, piano, remoteSays, time.Now())
+			debugBody.turned(debugPic)
+		case remotePic != nil: // drawn as it comes
+			return nil
+		case piano == nil:
+			pianoDrawn = nil
+			drawRemoteWaits(body, cmp.Or(remoteSays, remoteWaiting))
+			body.turned(bodyPic)
+		default:
+			changed := drawPiano(body, pianoDrawn, piano)
+			for _, r := range changed {
+				body.turnedPart(bodyPic, r)
+			}
+			pianoDrawn = piano
+			return changed
+		}
+		return []image.Rectangle{body.Bounds()}
+	}
+	updateRemote := func() {
+		if still() { // else when it is again
+			for _, r := range paintRemote(remotePage()) {
+				copyPart(fb, stride, remotePics[remotePage()], r)
+			}
+		}
 	}
 	press := func(i int) {
 		if i == pressed {
@@ -465,8 +498,8 @@ func run(g *Grafana, address string, first, page int) {
 		}
 		remote.stop()
 		link.closed()
-		remote, remotePic, piano, remoteSays, reaching = nil, nil, nil, "", false
-		if s == screenRemote || s == screenPianoDebug {
+		remote, remotePic, piano, pianoDrawn, remoteSays, reaching = nil, nil, nil, nil, "", false
+		if s == screenRemote {
 			var err error
 			if remote, err = startRemote(fmt.Sprint(":", remotePort), remoteNews); err != nil {
 				remoteSays = err.Error()
@@ -477,6 +510,9 @@ func run(g *Grafana, address string, first, page int) {
 		wifiSeen(s, true)
 		left[screen] = math.Round(pos/float64(W)) * float64(W)
 		screen, pos, pressed, sliding = s, left[s], -1, false
+		if s == screenRemote {
+			paintRemote(remotePage())
+		}
 		if systemOpen.Store(s == screenSystem); s == screenSystem {
 			select {
 			case opened <- struct{}{}:
@@ -619,7 +655,7 @@ func run(g *Grafana, address string, first, page int) {
 	}
 	sleep := func() { // or wake
 		untouched := time.Since(used)
-		watched := (screen == screenRemote || screen == screenPianoDebug) && (piano != nil || remotePic != nil) // someone plays, without touching it
+		watched := screen == screenRemote && (piano != nil || remotePic != nil) // someone plays, without touching it
 		atNight := !watched && night.at(now()) && untouched > nightWait
 		off := atNight || !watched && idle.over(untouched)
 		if off == dark || leaving || off && (down || sliding) {
@@ -685,8 +721,8 @@ func run(g *Grafana, address string, first, page int) {
 			return
 		case <-tick.C:
 			if remote != nil {
-				if link.second(); screen == screenPianoDebug && !dark {
-					show()
+				if link.second(); remotePage() == remoteDebug && !dark {
+					updateRemote()
 				}
 			}
 			if sure == switchOff && !down {
@@ -771,47 +807,35 @@ func run(g *Grafana, address string, first, page int) {
 			}
 			came := time.Now()
 			link.heard(n, came)
-			if screen == screenPianoDebug {
-				before, said := piano, remoteSays
-				piano, remoteSays = n.piano, n.message
-				if before != nil && piano == nil {
-					used = came
-				}
-				if (before == nil) != (piano == nil) || said != remoteSays || n.lost != "" {
-					show()
-				} else if piano != nil && before.controls() != piano.controls() { // at once, the rest every second
-					r := debugCards()[debugControls]
-					drawDebugControls(body, r, piano)
-					body.turnedPart(bodyPic, r)
-					copyPart(fb, stride, bodyPic, r)
-				}
-				remote.shown <- struct{}{}
-				break
-			}
-			switch {
-			case n.piano != nil:
-				for _, r := range drawPiano(body, piano, n.piano) {
-					body.turnedPart(bodyPic, r)
-					copyPart(fb, stride, bodyPic, r)
-				}
-				piano = n.piano
-				link.drew(time.Since(came))
-			case n.pic != nil:
-				if n.begin {
-					remotePic = n.pic
+			if n.pic != nil {
+				if n.begin { // its touches are the sender's, so no swiping to the other page
+					remotePic, piano, pianoDrawn, pos, sliding = n.pic, nil, nil, 0, false
 					body.rect(body.Bounds(), background)
 					body.turned(bodyPic)
 				}
 				body.turnedPart(bodyPic, drawRemote(body, n.pic, n.first, n.n))
-				copyStrip(fb, stride, [][]uint32{bodyPic}, 0)
-			default:
-				if remotePic != nil || piano != nil || remoteSays != n.message {
-					if remotePic != nil || piano != nil { // it stayed on for that: from here on the usual time
-						used = time.Now()
-					}
-					remotePic, piano, remoteSays, reaching = nil, nil, n.message, false
-					show()
-				}
+				copyStrip(fb, stride, remotePics, 0)
+				remote.shown <- struct{}{}
+				break
+			}
+			before, had, said := piano, remotePic != nil || piano != nil, remoteSays
+			remotePic, piano, remoteSays = nil, n.piano, n.message
+			if had && piano == nil { // it stayed on for that: from here on the usual time
+				used, reaching = came, false
+			}
+			switch news := had != (piano != nil) || said != remoteSays || n.lost != ""; {
+			case !still():
+			case news:
+				updateRemote()
+			case piano == nil:
+			case remotePage() != remoteDebug:
+				updateRemote()
+				link.drew(time.Since(came))
+			case before.controls() != piano.controls(): // at once, the rest every second
+				r := debugCards()[debugControls]
+				drawDebugControls(debugBody, r, piano)
+				debugBody.turnedPart(debugPic, r)
+				copyPart(fb, stride, debugPic, r)
 			}
 			remote.shown <- struct{}{}
 		case v := <-wifiNews:
@@ -851,8 +875,11 @@ func run(g *Grafana, address string, first, page int) {
 					}
 					press(hit([]image.Rectangle{clearButton()}, t.X, inBody)) // clears at once
 				case screenRemote:
+					sliding, fromPos, lastX, lastTouch, speed = false, pos, t.X, at, 0
 					if reaching = remotePic != nil && image.Pt(t.X, inBody).In(remotePic.place()); reaching {
 						remote.touch(remotePic.at(t))
+					} else if remotePic == nil {
+						paintRemote(len(remotePages) - 1 - remotePage()) // the one it may be swiped to
 					}
 				case screenWifi:
 					press(wifi.at(t.X, inBody))
@@ -873,7 +900,7 @@ func run(g *Grafana, address string, first, page int) {
 				if reaching {
 					remote.touch(remotePic.at(t))
 				}
-				if swiped(screen) != nil && t.X != lastX {
+				if canSwipe() && t.X != lastX {
 					if dt := at.Sub(lastTouch).Seconds(); dt > 0 {
 						speed = .6*speed + .4*float64(lastX-t.X)/dt
 					}
@@ -897,7 +924,7 @@ func run(g *Grafana, address string, first, page int) {
 					press(-1)
 				} else if screen == screenCamera && pressed >= 0 {
 					shoot()
-				} else if swiped(screen) != nil {
+				} else if canSwipe() {
 					if at.Sub(lastTouch) > 100*time.Millisecond {
 						speed = 0
 					}
@@ -936,6 +963,9 @@ func run(g *Grafana, address string, first, page int) {
 			if k == 1 {
 				sliding = false
 				moving.Store(false)
+				if screen == screenRemote {
+					updateRemote()
+				}
 			}
 		}
 		if !down && wifiLater != nil { // the list must not move under a finger

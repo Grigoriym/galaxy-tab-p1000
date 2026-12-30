@@ -65,7 +65,7 @@ show (label data, connector) is in the Homebox entry.
 - **2026-12-26: our own program shows the home dashboard at every start** (`dash/`, Go, no X, no browser): the browser with
   Grafana's page took minutes to load and seconds to scroll. What is shown (panels, queries, colours, words) is read from
   the Grafana dashboard, never copied here; `dash/pages.go` only says where each panel goes.
-- **2026-12-26: no ready-made desktop.** `dash/` has its own home screen: Dashboard, Settings, System (what the tablet says about itself), Touch (a place to draw, to test the touchscreen), Camera, Remote, Piano debug, room for more. It starts with the dashboard.
+- **2026-12-26: no ready-made desktop.** `dash/` has its own home screen: Dashboard, Settings, System (what the tablet says about itself), Touch (a place to draw, to test the touchscreen), Camera, Remote (swipe: the piano's debug page), room for more. It starts with the dashboard.
 - **2026-12-28: Remote shows the piano** (`../esp32-piano`), in the tablet's own layout, not a copy of the piano's small screen. **Read only**: the tablet doesn't control the piano. It isn't opened by itself (user), and stays lit while the piano is shown. The piano sends all its values always; a change of that format is agreed with that project first.
 - **2026-12-26: Camera app:** pictures stay on the tablet (`dash/photos.sh` copies them), and only the open app may switch the camera on. The user doesn't plan to use the camera: no work on its picture quality unless asked.
 - **2026-12-26: the usual hardware gets done just in case** (sound, motion sensor, compass, gyroscope, Bluetooth: steps 33 to 37), no use for it planned.

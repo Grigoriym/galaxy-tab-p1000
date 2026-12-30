@@ -25,11 +25,9 @@ def tile(name):  # its middle; the same as homeTiles() in screens.go
         names = re.findall(r'^\t\{"([^"]+)", screen', f.read(), re.M)
     if name not in names:
         sys.exit("no such app: %s, only %s" % (name, ", ".join(names)))
-    w, h, head, columns, gap = (1024, 600, 44, 4, 24) if turn in (0, 180) else (600, 1024, 80, 2, 24)
+    w, head, columns, gap = (1024, 44, 3, 24) if turn in (0, 180) else (600, 80, 2, 24)
     i, wide = names.index(name), (w - gap * (columns + 1)) // columns
-    rows = -(-len(names) // columns)
-    high = min(230, (h - head - gap * (rows + 1)) // rows)
-    return gap + i % columns * (wide + gap) + wide // 2, head + gap + i // columns * (high + gap) + high // 2
+    return gap + i % columns * (wide + gap) + wide // 2, head + gap + i // columns * (230 + gap) + 115
 
 
 def send(*events):

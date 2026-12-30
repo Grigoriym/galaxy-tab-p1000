@@ -130,7 +130,7 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
 - It asks Grafana, without login, for the dashboard (`/api/dashboards/uid/desk`) and sends all its queries in one request
   (`/api/ds/query`) every minute. It fills in `${room:json}` itself: Grafana's server doesn't, only its page does.
 - It starts with the dashboard. A tap on the header, or the Home or Back key below the screen: the home screen, with tiles for
-  Dashboard, Settings, System, Touch, Camera, Remote and Piano debug. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`; one with
+  Dashboard, Settings, System, Touch, Camera and Remote. A new app: `apps` in `dash/screens.go`, and its drawing and touches in the loop in `main.go`; one with
   several pages to swipe: `swiped`.
 - System: Live (power, processor, memory, Wi-Fi, the last 5 minutes), About and Log. `monitor.go` reads the values every 2 s all the time and draws
   only while the screen is open (~20% CPU then). `system.go` draws; `dash-pc -png` shows it with made-up values. No network name or addresses
@@ -145,9 +145,9 @@ tablet and into `/etc/inittab`). A Go program that draws to `/dev/fb0` and reads
     it changes over by itself. From the PC to the screen: ~16 ms by cable, ~28 over Wi-Fi, where pauses of 100-300 ms remain (ping shows them too;
     Wi-Fi power saving on or off made no difference). What moves with the beat is a small part of its own (`on` in `pianoParts`): drawing the
     whole grid and copying the whole screen took 30 ms a step. Knobs are 0-127, as on the piano.
-  - **Piano debug** (`pianodebug.go`), a screen of its own: the piano's load, memory and key scans, its controls as they arrive, and the connection
-    (updates a second, time from the PC to the screen and back, pauses, how often it was lost and why). Drawn once a second, the controls at once. It listens on the same port as
-    Remote, so only one of the two is open; the graph of Remote's drawing times stays when you change over. New values need the new sender too:
+  - **Debug** (`pianodebug.go`), Remote's second page, one swipe to the left: the piano's load, memory and key scans, its controls as they arrive, and the connection
+    (updates a second, time from the PC to the screen and back, pauses, how often it was lost and why). Drawn once a second, the controls at once. Not while a picture is
+    shown, whose touches go to the sender. Drawing this page takes time itself: its round trips are longer (~130 ms) than with the piano page. New values need the new sender too:
     `systemctl --user restart piano-tablet` after `install.sh`.
   - A picture (RGB565, any size to 1024), enlarged; touches go back. For anything that draws on a small screen. `piano.sh --picture` is the example: ~100 ms.
   - By itself: `dash/remote/service.sh` once on the PC, then the sender starts and stops with the piano's service (`journalctl --user -u piano-tablet`).
