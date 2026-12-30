@@ -59,6 +59,8 @@ static ui_state_t s_ui = {
 static ui_wire_rx_t s_rx;  // the piano's values
 static int s_piano = -1;   // the socket they come from, -1: made-up ones
 static double s_heard;     // the last time, 0: never
+static unsigned s_packets, s_bad; // from the piano; not understood
+static double s_trip;      // ms, the last values' way to the tablet and back
 static bool s_picture;     // the piano's own screen instead of the values
 static bool s_playing;     // the piano's screen is what the tablet shows
 static int s_finger_key = -1; // the drawn key under the finger
@@ -99,7 +101,9 @@ static bool listen_piano(void)
     bool draw = false;
     for (ssize_t n; (n = recv(s_piano, pkt, sizeof(pkt), MSG_DONTWAIT)) >= 0;) {
         ui_wire_result_t r = ui_wire_read(&s_rx, pkt, (size_t)n);
+        s_packets++;
         if (r != UI_WIRE_BAD) s_heard = now_ms();
+        else s_bad++;
         if (r == UI_WIRE_DRAW) draw = s_playing = true;
     }
     if (s_playing && now_ms() - s_heard > SILENT_MS) {
@@ -239,12 +243,35 @@ static void put_loop(const ui_state_t *s)
     put("],");
 }
 
+// PianoWay in dash/pianodebug.go
+static void put_way(void)
+{
+    put("\"way\":{\"packets\":%u,\"bad\":%u,\"silent\":%d,\"trip\":%d}", s_packets, s_bad,
+        s_heard > 0 ? (int)(now_ms() - s_heard) : -1, (int)ceil(s_trip));
+}
+
+// PianoDebug there
+static void put_debug(const ui_state_t *s)
+{
+    const ui_debug_t *d = &s->dbg;
+    const ui_check_t *k = &s->check;
+    put("\"debug\":{");
+    put_text("press", k->press);
+    put_text("turned", k->knob);
+    put("\"load\":[%d,%d],\"heap\":%d,\"heapmin\":%d,\"signal\":%d,\"uptime\":%d,\"gap\":%d,\"work\":%d,\"workmax\":%d,", d->load[0],
+        d->load[1], d->heap_kb, d->heap_min_kb, d->rssi, d->uptime_s, d->scan_gap_ms, d->scan_work_us, d->scan_work_max_us);
+    put("\"keychip\":%s,\"knobchips\":[%s,%s],\"boxvolume\":%d,\"boxtone\":%d,\"boxradio\":%d}", k->mcp_ok ? "true" : "false",
+        k->ads_ok[0] ? "true" : "false", k->ads_ok[1] ? "true" : "false", k->box_volume, k->box_tone, k->box_radio);
+}
+
 // The values as Piano in dash/piano.go has them. s NULL: no piano
 static void write_values(const ui_state_t *s)
 {
     s_len = 0;
     if (!s) {
-        put("null\n");
+        put("{\"none\":true,");
+        put_way();
+        put("}\n");
         return;
     }
     uint8_t notes[UI_KEYS];
@@ -269,6 +296,10 @@ static void write_values(const ui_state_t *s)
     PUT_ALL("loud", "%u", UI_BEAT_DRUMS, s->grid.loud[i]);
     PUT_ALL("knobs", "%d", UI_CHECK_POTS, s->check.pot[i]);
     PUT_ALL("spectrum", "%d", UI_SCOPE_N, s->scope[i]);
+    put(",");
+    put_debug(s);
+    put(",");
+    put_way();
     put("}\n");
 }
 
@@ -368,6 +399,7 @@ static void show(int fd, const char *host)
         have = 0;
         if (answer[0] == 'A' && answer[1] == number) {
             double took = now_ms() - sent_at;
+            s_trip = took;
             waiting = false, frames++, sum += took, worst = fmax(worst, took);
         } else if (answer[0] == 'T') {
             touched(answer[1], answer[2], answer[3]);

@@ -101,14 +101,15 @@ func TestPianoValues(t *testing.T) {
 	c.SetDeadline(time.Now().Add(5 * time.Second))
 	want := examplePiano()
 	b, _ := json.Marshal(want)
-	io.WriteString(c, remoteValues+string(b)+"\nnull\nnonsense\n")
-	for i := range 3 {
+	io.WriteString(c, remoteValues+string(b)+"\nnull\n{\"none\":true,\"way\":{\"packets\":5,\"bad\":5,\"silent\":-1}}\nnonsense\n")
+	for i := range 4 {
 		n := <-news
 		r.shown <- struct{}{}
-		if i == 0 && (n.piano == nil || *n.piano != *want) || i == 1 && (n.piano != nil || n.message == "") || i == 2 && n.message != "" {
+		if i == 0 && (n.piano == nil || *n.piano != *want) || i == 1 && (n.piano != nil || n.message == "") || i == 2 && (n.piano != nil || n.message == "" || n.sent != PianoWay{5, 5, -1, 0}) ||
+			i == 3 && (n.message != "" || n.lost != "Values not understood") {
 			t.Error(i, n)
 		}
-		if i < 2 {
+		if i < 3 {
 			var a [4]uint16
 			if err := binary.Read(c, binary.LittleEndian, &a); err != nil || a != [4]uint16{remoteAck, uint16(i + 1)} {
 				t.Error(a, err)
@@ -301,6 +302,50 @@ func BenchmarkPianoStep(b *testing.B) {
 	b.Run("copy", func(b *testing.B) {
 		for b.Loop() {
 			copyStrip(fb, panelW, [][]uint32{out}, 0)
+		}
+	})
+}
+
+func TestPianoLink(t *testing.T) {
+	l, at := newLink(), time.Now()
+	l.heard(RemoteNews{way: "Wi-Fi", bytes: 10, sent: PianoWay{Trip: 12}}, at)
+	l.heard(RemoteNews{way: "Wi-Fi", bytes: 20, sent: PianoWay{Trip: 9}}, at.Add(30*time.Millisecond))
+	l.second()
+	if s := l.history[0]; s.lines != 2 || s.bytes != 30 || s.gap != 30 || s.trip != 12 || l.since != at || l.way != "Wi-Fi" {
+		t.Error(s, l)
+	}
+	l.heard(RemoteNews{lost: "Closed by the PC"}, at)
+	if l.lost != 1 || !l.since.IsZero() {
+		t.Error(l)
+	}
+	for range 2 * sampleCount {
+		l.second()
+	}
+	if len(l.history) != sampleCount {
+		t.Error(len(l.history))
+	}
+}
+
+// With and without a connection and a piano: nothing outside its card
+func TestPianoDebug(t *testing.T) {
+	eachTurn(t, func(t *testing.T) {
+		now := time.Now()
+		p, cards := NewPainter(W, bodyH), debugCards()
+		none := newLink()
+		broken := examplePiano()
+		broken.Debug.KeyChip, broken.Debug.KnobChips, broken.Keys, broken.Held = false, [2]bool{}, ^uint32(0), ^uint32(0)
+		for i, draw := range []func(){
+			func() { drawPianoDebug(p, none, nil, "", now) }, func() { drawPianoDebug(p, exampleLink(now), nil, "Waiting for the piano", now) },
+			func() { drawPianoDebug(p, exampleLink(now), broken, "", now) },
+		} {
+			draw()
+			for y := range bodyH {
+				for x := range W {
+					if p.RGBAAt(x, y) != background && !slices.ContainsFunc(cards, image.Pt(x, y).In) {
+						t.Fatal(i, x, y)
+					}
+				}
+			}
 		}
 	})
 }

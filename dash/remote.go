@@ -28,7 +28,7 @@ import (
 //	'T', down, x, y   a finger, in pixels of the sender's picture
 //
 // Or the sender begins with "P1VALUES" and sends the piano's values (Piano in piano.go), which the tablet draws in its own
-// way: a line of JSON for each change, null while there is no piano. The answer is 'A' and the lines so far.
+// way: a line of JSON for each change, null or "none" while there is no piano. The answer is 'A' and the lines so far.
 const (
 	remotePort   = 21930
 	remoteHello  = "P1SCREEN"
@@ -51,6 +51,10 @@ type RemoteNews struct {
 	message  string     // instead of both
 	begin    bool       // the first one from this sender
 	first, n int        // the rows that changed
+	way      string     // it came: Wi-Fi, USB cable
+	bytes    int
+	sent     PianoWay // what the piano's sender says about it
+	lost     string   // why the sender is gone
 }
 
 type RemotePic struct {
@@ -64,6 +68,7 @@ type Remote struct {
 	shown   chan struct{} // the main loop has drawn the news, the picture may change again
 	touches chan Touch
 	quit    chan struct{}
+	way     string // of the connection. Only for the goroutine that serves it
 
 	mu   sync.Mutex
 	open []io.Closer // the listener and the connection. nil after stop
@@ -84,10 +89,11 @@ func startRemote(address string, news chan<- RemoteNews) (*Remote, error) {
 			if !r.keep(c) {
 				return
 			}
+			r.way = wayOf(c)
 			err = r.serve(c)
 			c.Close()
 			log.Print("remote: ", err)
-			if !r.tell(RemoteNews{}) {
+			if !r.tell(RemoteNews{lost: whyLost(err)}) {
 				return
 			}
 		}
@@ -125,7 +131,7 @@ func (r *Remote) stop() {
 
 // tell waits until the main loop has drawn it. false: stopped
 func (r *Remote) tell(n RemoteNews) bool {
-	n.from = r
+	n.from, n.way = r, r.way
 	select {
 	case r.news <- n:
 	case <-r.quit:
@@ -260,9 +266,12 @@ func (r *Remote) serveValues(c net.Conn, in *bufio.Reader) error {
 		if err := json.Unmarshal(lines.Bytes(), &s); err != nil {
 			return err
 		}
-		news := RemoteNews{piano: s}
-		if s == nil {
-			news.message = "Waiting for the piano"
+		news := RemoteNews{piano: s, bytes: len(lines.Bytes()) + 1}
+		if s != nil {
+			news.sent = s.Way
+		}
+		if s == nil || s.None {
+			news.piano, news.message = nil, "Waiting for the piano"
 		}
 		if !r.tell(news) {
 			return errors.New("closed")

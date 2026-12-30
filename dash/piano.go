@@ -36,6 +36,9 @@ type Piano struct {
 	Effects     uint8
 	Spectrum    [32]int // 0 to 63
 	Live        bool    // the spectrum is
+	None        bool    // there is no piano, only Way counts
+	Debug       PianoDebug
+	Way         PianoWay
 }
 
 var (
@@ -398,7 +401,10 @@ func examplePiano() *Piano {
 	s := &Piano{Chord: "Am", Keys: 1<<4 | 1<<7 | 1<<11, Sound: "Dubstep bass", Beat: "Breakbeat", BPM: 100, Flash: 1, Volume: 79,
 		Loop: "Playing, 3 layers", Layers: [4]PianoLayer{{Sound: "Dubstep bass"}, {Sound: "Synth", Muted: true}, {Sound: "Piano", Pending: true}},
 		Hits: [10]uint32{0x0505, 0x1010, 0, 0xffff, 0x4000}, Loud: [10]uint32{0x0001, 0x1010, 0, 0x1111}, Step: 8,
-		Knobs: [10]int{127, 110, 90, 88, 45, 45, 61, 0, 70, 20}, Effects: 1 | 1<<4, Live: true}
+		Knobs: [10]int{127, 110, 90, 88, 45, 45, 61, 0, 70, 20}, Effects: 1 | 1<<4, Live: true,
+		Debug: PianoDebug{Load: [2]int{23, 41}, Heap: 210, HeapMin: 187, Uptime: 5025, Gap: 2, Work: 310, WorkMax: 720, KeyChip: true,
+			KnobChips: [2]bool{true, true}, BoxVolume: 70, BoxTone: 40, Press: "key 12", Turned: "right"},
+		Way: PianoWay{Packets: 48211, Trip: 17}}
 	for i := range s.Spectrum {
 		s.Spectrum[i] = max(0, min(63, int(44-float64(i)+14*math.Sin(float64(i)*.9))))
 	}

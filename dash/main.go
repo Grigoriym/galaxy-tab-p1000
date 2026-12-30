@@ -130,6 +130,10 @@ func pictures(g *Grafana, dir string) error {
 	if err := save("piano", Header{Now: d.Now, Screen: screenRemote}); err != nil {
 		return err
 	}
+	drawPianoDebug(body, exampleLink(d.Now), examplePiano(), "", d.Now)
+	if err := save("piano-debug", Header{Now: d.Now, Screen: screenPianoDebug}); err != nil {
+		return err
+	}
 	for i, title := range systemPages {
 		drawSystem(body, i, exampleSystem(), func() {})
 		if err := save("system-"+title, Header{Now: d.Now, Screen: screenSystem, Page: i}); err != nil {
@@ -310,6 +314,7 @@ func run(g *Grafana, address string, first, page int) {
 		piano      *Piano     // what is on the Remote screen, nil: no piano
 		remoteSays string     // instead of both
 		reaching   bool       // the finger is on the sender's picture
+		link       = newLink()
 	)
 	now := func() time.Time {
 		if clockAt.IsZero() {
@@ -333,6 +338,8 @@ func run(g *Grafana, address string, first, page int) {
 			if remotePic == nil && piano == nil {
 				drawRemoteWaits(body, cmp.Or(remoteSays, remoteWaiting))
 			} // else it is still in body
+		case screen == screenPianoDebug:
+			drawPianoDebug(body, link, piano, remoteSays, time.Now())
 		case screen == screenCamera:
 			drawCamera(body, view, pressed)
 			if view.live {
@@ -457,8 +464,9 @@ func run(g *Grafana, address string, first, page int) {
 			camera.start(livePanel())
 		}
 		remote.stop()
+		link.closed()
 		remote, remotePic, piano, remoteSays, reaching = nil, nil, nil, "", false
-		if s == screenRemote {
+		if s == screenRemote || s == screenPianoDebug {
 			var err error
 			if remote, err = startRemote(fmt.Sprint(":", remotePort), remoteNews); err != nil {
 				remoteSays = err.Error()
@@ -611,7 +619,7 @@ func run(g *Grafana, address string, first, page int) {
 	}
 	sleep := func() { // or wake
 		untouched := time.Since(used)
-		watched := screen == screenRemote && (piano != nil || remotePic != nil) // someone plays, without touching it
+		watched := (screen == screenRemote || screen == screenPianoDebug) && (piano != nil || remotePic != nil) // someone plays, without touching it
 		atNight := !watched && night.at(now()) && untouched > nightWait
 		off := atNight || !watched && idle.over(untouched)
 		if off == dark || leaving || off && (down || sliding) {
@@ -676,6 +684,11 @@ func run(g *Grafana, address string, first, page int) {
 			}
 			return
 		case <-tick.C:
+			if remote != nil {
+				if link.second(); screen == screenPianoDebug && !dark {
+					show()
+				}
+			}
 			if sure == switchOff && !down {
 				if in := cableIn(""); in != cable {
 					cable, sureAt = in, time.Now()
@@ -756,6 +769,25 @@ func run(g *Grafana, address string, first, page int) {
 			if n.from != remote { // left meanwhile
 				break
 			}
+			came := time.Now()
+			link.heard(n, came)
+			if screen == screenPianoDebug {
+				before, said := piano, remoteSays
+				piano, remoteSays = n.piano, n.message
+				if before != nil && piano == nil {
+					used = came
+				}
+				if (before == nil) != (piano == nil) || said != remoteSays || n.lost != "" {
+					show()
+				} else if piano != nil && before.controls() != piano.controls() { // at once, the rest every second
+					r := debugCards()[debugControls]
+					drawDebugControls(body, r, piano)
+					body.turnedPart(bodyPic, r)
+					copyPart(fb, stride, bodyPic, r)
+				}
+				remote.shown <- struct{}{}
+				break
+			}
 			switch {
 			case n.piano != nil:
 				for _, r := range drawPiano(body, piano, n.piano) {
@@ -763,6 +795,7 @@ func run(g *Grafana, address string, first, page int) {
 					copyPart(fb, stride, bodyPic, r)
 				}
 				piano = n.piano
+				link.drew(time.Since(came))
 			case n.pic != nil:
 				if n.begin {
 					remotePic = n.pic
